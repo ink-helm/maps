@@ -1,0 +1,251 @@
+{{/*
+ui.yaml — the Lab web app: ServiceAccount, Deployment, Service and optional Ingress or HTTPRoute.
+Its RBAC is in clusterroles.yaml and clusterrolebindings.yaml.
+
+Without a sign-in mode the app only writes YAML. It then gets no service account token and no RBAC at all.
+*/}}
+{{- if .Values.ui.enabled }}
+{{- $ui := .Values.ui }}
+{{- $signIn := include "lab-operators.uiSignIn" . }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: lab-ui
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "lab-operators.labels" . | nindent 4 }}
+    app.kubernetes.io/name: lab-ui
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lab-ui
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "lab-operators.labels" . | nindent 4 }}
+    app.kubernetes.io/name: lab-ui
+    app.kubernetes.io/component: ui
+spec:
+  replicas: {{ $ui.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: lab-ui
+      app.kubernetes.io/component: ui
+  template:
+    metadata:
+      labels:
+        {{- include "lab-operators.labels" . | nindent 8 }}
+        app.kubernetes.io/name: lab-ui
+        app.kubernetes.io/component: ui
+    spec:
+      serviceAccountName: lab-ui
+      automountServiceAccountToken: {{ if $signIn }}true{{ else }}false{{ end }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- include "lab-operators.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: ui
+          image: "{{ $ui.image }}:{{ $ui.tag }}"
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: DOTNET_ENVIRONMENT
+              value: "Production"
+            - name: ASPNETCORE_URLS
+              value: "http://+:8080"
+            - name: ResourceEditing__UpdateResources
+              value: {{ $ui.resourceEditing.updateResources | quote }}
+            - name: ResourceEditing__AllowGitOpsManaged
+              value: {{ $ui.resourceEditing.allowGitOpsManaged | toString | quote }}
+            - name: SecretEditing__Mode
+              value: {{ $ui.secretEditing.mode | quote }}
+            - name: SecretEditing__OperatorNamespace
+              value: {{ .Values.namespace | quote }}
+            {{- range $index, $namespace := $ui.secretEditing.platformNamespaces }}
+            - name: SecretEditing__PlatformNamespaces__{{ $index }}
+              value: {{ $namespace | quote }}
+            {{- end }}
+            {{- range $index, $organization := $ui.secretEditing.organizations }}
+            - name: SecretEditing__Organizations__{{ $index }}
+              value: {{ $organization | quote }}
+            {{- end }}
+            {{- with $ui.environmentName }}
+            - name: Ui__EnvironmentName
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if $ui.auth.passwordLogin }}
+            - name: Security__AdminPassword
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $ui.auth.existingSecret }}
+                  key: {{ $ui.auth.adminPasswordKey }}
+            - name: Security__TokenSigningKey
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $ui.auth.existingSecret }}
+                  key: {{ $ui.auth.tokenSigningKeyKey }}
+            - name: Security__AdminTokenMinutes
+              value: {{ $ui.auth.adminTokenMinutes | toString | quote }}
+            - name: Security__LoginRateLimit__PermitLimit
+              value: {{ $ui.auth.loginRateLimit.permitLimit | toString | quote }}
+            - name: Security__LoginRateLimit__WindowSeconds
+              value: {{ $ui.auth.loginRateLimit.windowSeconds | toString | quote }}
+            - name: Security__LoginRateLimit__GlobalPermitLimit
+              value: {{ $ui.auth.loginRateLimit.globalPermitLimit | toString | quote }}
+            - name: Security__LoginRateLimit__GlobalDelayMilliseconds
+              value: {{ $ui.auth.loginRateLimit.globalDelayMilliseconds | toString | quote }}
+            {{- else }}
+            # An empty password turns password sign-in off.
+            - name: Security__AdminPassword
+              value: ""
+            {{- end }}
+            {{- range $index, $proxy := $ui.auth.trustedProxies }}
+            - name: Security__TrustedProxies__{{ $index }}
+              value: {{ $proxy | quote }}
+            {{- end }}
+            {{- with $ui.auth.keycloak }}
+            {{- if .enabled }}
+            - name: Security__Keycloak__Enabled
+              value: "true"
+            - name: Security__Keycloak__Authority
+              value: {{ .authority | quote }}
+            - name: Security__Keycloak__PublicAuthority
+              value: {{ .publicAuthority | quote }}
+            - name: Security__Keycloak__ClientId
+              value: {{ .clientId | quote }}
+            - name: Security__Keycloak__Audience
+              value: {{ .audience | quote }}
+            - name: Security__Keycloak__Scope
+              value: {{ .scope | quote }}
+            - name: Security__Keycloak__RequireHttpsMetadata
+              value: {{ .requireHttpsMetadata | toString | quote }}
+            {{- range $role, $permissions := .roleMappings }}
+            {{- if $permissions }}
+            {{- range $index, $permission := $permissions }}
+            - name: {{ printf "Security__Keycloak__RoleMappings__%s__%d" $role $index | quote }}
+              value: {{ $permission | quote }}
+            {{- end }}
+            {{- else }}
+            # An empty list removes every permission of this role.
+            - name: {{ printf "Security__Keycloak__RoleMappings__%s" $role | quote }}
+              value: ""
+            {{- end }}
+            {{- end }}
+            {{- end }}
+            {{- end }}
+            {{- with $ui.env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /healthz/live
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /healthz/ready
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            {{- toYaml $ui.resources | nindent 12 }}
+          securityContext:
+            {{- include "lab-operators.containerSecurityContext" . | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lab-ui
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "lab-operators.labels" . | nindent 4 }}
+    app.kubernetes.io/name: lab-ui
+spec:
+  type: {{ $ui.service.type }}
+  selector:
+    app.kubernetes.io/name: lab-ui
+    app.kubernetes.io/component: ui
+  ports:
+    - name: http
+      port: {{ $ui.service.port }}
+      targetPort: http
+{{- if $ui.ingress.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: lab-ui
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "lab-operators.labels" . | nindent 4 }}
+    app.kubernetes.io/name: lab-ui
+  {{- with $ui.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with $ui.ingress.className }}
+  ingressClassName: {{ . | quote }}
+  {{- end }}
+  {{- with $ui.ingress.tlsSecretName }}
+  tls:
+    - hosts:
+        - {{ required "ui.ingress.host is required" $ui.ingress.host | quote }}
+      secretName: {{ . | quote }}
+  {{- end }}
+  rules:
+    - host: {{ required "ui.ingress.host is required" $ui.ingress.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: lab-ui
+                port:
+                  name: http
+{{- end }}
+{{- if $ui.httpRoute.enabled }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: lab-ui
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "lab-operators.labels" . | nindent 4 }}
+    app.kubernetes.io/name: lab-ui
+  {{- with $ui.httpRoute.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  parentRefs:
+    {{- if not $ui.httpRoute.parentRefs }}
+    {{- fail "ui.httpRoute.parentRefs is required when ui.httpRoute.enabled" }}
+    {{- end }}
+    {{- toYaml $ui.httpRoute.parentRefs | nindent 4 }}
+  {{- with $ui.httpRoute.hostnames }}
+  hostnames:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    - backendRefs:
+        - name: lab-ui
+          port: {{ $ui.service.port }}
+{{- end }}
+{{- end }}

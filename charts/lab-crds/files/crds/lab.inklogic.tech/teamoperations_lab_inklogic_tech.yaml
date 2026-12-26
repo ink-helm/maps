@@ -1,0 +1,97 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: teamoperations.lab.inklogic.tech
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  conversion:
+    strategy: None
+  group: lab.inklogic.tech
+  names:
+    kind: TeamOperation
+    listKind: TeamOperationList
+    plural: teamoperations
+    singular: teamoperation
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          spec:
+            properties:
+              timezone:
+                type: string
+              workingHours:
+                items:
+                  properties:
+                    days:
+                      items:
+                        type: string
+                      type: array
+                    slots:
+                      items:
+                        properties:
+                          close:
+                            type: string
+                          open:
+                            type: string
+                        type: object
+                      type: array
+                  type: object
+                type: array
+            required:
+            - timezone
+            - workingHours
+            type: object
+          status:
+            properties:
+              conditions:
+                items:
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      type: string
+                    message:
+                      type: string
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  type: object
+                type: array
+              lastAttemptedAt:
+                format: date-time
+                nullable: true
+                type: string
+              lastReconciledAt:
+                format: date-time
+                nullable: true
+                type: string
+              message:
+                nullable: true
+                type: string
+              phase:
+                enum:
+                - pending
+                - provisioning
+                - ready
+                - failed
+                - deleting
+                - Pending
+                - Provisioning
+                - Ready
+                - Failed
+                - Deleting
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

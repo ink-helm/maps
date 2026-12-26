@@ -1,0 +1,103 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: incidentnotes.product.lab.inklogic.tech
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  conversion:
+    strategy: None
+  group: product.lab.inklogic.tech
+  names:
+    kind: IncidentNote
+    listKind: IncidentNoteList
+    plural: incidentnotes
+    singular: incidentnote
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          spec:
+            properties:
+              notes:
+                items:
+                  properties:
+                    dateTime:
+                      type: string
+                    status:
+                      enum:
+                      - identified
+                      - investigating
+                      - closed
+                      - Identified
+                      - Investigating
+                      - Closed
+                      type: string
+                    value:
+                      type: string
+                  required:
+                  - dateTime
+                  type: object
+                type: array
+              visibility:
+                enum:
+                - public
+                - internal
+                - Public
+                - Internal
+                type: string
+            required:
+            - notes
+            type: object
+          status:
+            properties:
+              conditions:
+                items:
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      type: string
+                    message:
+                      type: string
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  type: object
+                type: array
+              lastAttemptedAt:
+                format: date-time
+                nullable: true
+                type: string
+              lastReconciledAt:
+                format: date-time
+                nullable: true
+                type: string
+              message:
+                nullable: true
+                type: string
+              phase:
+                enum:
+                - pending
+                - provisioning
+                - ready
+                - failed
+                - deleting
+                - Pending
+                - Provisioning
+                - Ready
+                - Failed
+                - Deleting
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

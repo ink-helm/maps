@@ -1,0 +1,32 @@
+# Test input only: turns on everything with the widest UI modes, so that every ClusterRole is rendered and audited.
+# Layer it over values-control.yaml or values-compute.yaml. Do not deploy with it.
+# Lets this file render on its own. Over values-compute.yaml it would override compute.
+clusterRole: control
+operators:
+  kubernetes:
+    enabled: true
+  lab:
+    enabled: true
+  github:
+    enabled: true
+  discord:
+    enabled: true
+  postgres:
+    enabled: true
+  odoo:
+    enabled: true
+  kuma:
+    enabled: true
+  spire:
+    enabled: true
+  garnet:
+    enabled: true
+ui:
+  enabled: true
+  auth:
+    passwordLogin: true
+    existingSecret: lab-ui-auth
+  resourceEditing:
+    updateResources: allowed
+  secretEditing:
+    mode: manage

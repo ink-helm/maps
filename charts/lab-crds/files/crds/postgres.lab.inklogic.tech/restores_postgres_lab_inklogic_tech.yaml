@@ -2,7 +2,11 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   name: restores.postgres.lab.inklogic.tech
+  annotations:
+    helm.sh/resource-policy: keep
 spec:
+  conversion:
+    strategy: None
   group: postgres.lab.inklogic.tech
   names:
     kind: Restore
@@ -15,34 +19,41 @@ spec:
     schema:
       openAPIV3Schema:
         properties:
-          status:
+          spec:
             properties:
-              phase:
-                enum:
-                - Pending
-                - Running
-                - Succeeded
-                - Failed
+              backupName:
+                maxLength: 253
+                minLength: 1
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
                 type: string
-              completedAt:
-                format: date-time
+              clearData:
+                type: boolean
+              databaseName:
                 nullable: true
                 type: string
-              selfDeleteAt:
+            type: object
+          status:
+            properties:
+              completedAt:
                 format: date-time
                 nullable: true
                 type: string
               message:
                 nullable: true
                 type: string
-            type: object
-          spec:
-            properties:
-              backupName:
+              phase:
+                enum:
+                - pending
+                - running
+                - succeeded
+                - failed
+                - Pending
+                - Running
+                - Succeeded
+                - Failed
                 type: string
-              clearData:
-                type: boolean
-              databaseName:
+              selfDeleteAt:
+                format: date-time
                 nullable: true
                 type: string
             type: object

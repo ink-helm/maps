@@ -1,0 +1,118 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: archreviews.product.lab.inklogic.tech
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  conversion:
+    strategy: None
+  group: product.lab.inklogic.tech
+  names:
+    kind: ArchReview
+    listKind: ArchReviewList
+    plural: archreviews
+    singular: archreview
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          spec:
+            properties:
+              dateTime:
+                type: string
+              maintainability:
+                exclusiveMaximum: false
+                exclusiveMinimum: false
+                format: int32
+                maximum: 100.0
+                minimum: 0.0
+                type: integer
+              observability:
+                exclusiveMaximum: false
+                exclusiveMinimum: false
+                format: int32
+                maximum: 100.0
+                minimum: 0.0
+                type: integer
+              performance:
+                exclusiveMaximum: false
+                exclusiveMinimum: false
+                format: int32
+                maximum: 100.0
+                minimum: 0.0
+                type: integer
+              reliability:
+                exclusiveMaximum: false
+                exclusiveMinimum: false
+                format: int32
+                maximum: 100.0
+                minimum: 0.0
+                type: integer
+              security:
+                exclusiveMaximum: false
+                exclusiveMinimum: false
+                format: int32
+                maximum: 100.0
+                minimum: 0.0
+                type: integer
+            required:
+            - dateTime
+            - maintainability
+            - observability
+            - performance
+            - reliability
+            - security
+            type: object
+          status:
+            properties:
+              conditions:
+                items:
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      type: string
+                    message:
+                      type: string
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  type: object
+                type: array
+              lastAttemptedAt:
+                format: date-time
+                nullable: true
+                type: string
+              lastReconciledAt:
+                format: date-time
+                nullable: true
+                type: string
+              message:
+                nullable: true
+                type: string
+              phase:
+                enum:
+                - pending
+                - provisioning
+                - ready
+                - failed
+                - deleting
+                - Pending
+                - Provisioning
+                - Ready
+                - Failed
+                - Deleting
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

@@ -81,3 +81,39 @@ initialDelaySeconds: 15
 periodSeconds: 10
 failureThreshold: 3
 {{- end }}
+
+{{/*
+Turns a nested settings map into .NET configuration environment variables.
+Usage: include "lab-operators.configEnv" (dict "prefix" "Kuma" "value" .config)
+*/}}
+{{- define "lab-operators.configEnv" -}}
+{{- $prefix := .prefix -}}
+{{- range $key, $value := .value }}
+{{- $name := printf "%s__%s" $prefix $key }}
+{{- if kindIs "map" $value }}
+{{- include "lab-operators.configEnv" (dict "prefix" $name "value" $value) }}
+{{- else }}
+- name: {{ $name | quote }}
+  value: {{ $value | toString | quote }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{/*
+The cluster's part in a control and compute installation, as the LAB_CLUSTER_ROLE variable of lab and lab-kubernetes.
+It has no default: an unset value makes one code path behave as control and another as compute.
+Usage: include "lab-operators.clusterRole" (dict "root" . "operator" "lab")
+*/}}
+{{- define "lab-operators.clusterRole" -}}
+{{- $role := .root.Values.clusterRole | toString -}}
+{{- if not (has $role (list "control" "compute")) -}}
+{{- fail (printf "clusterRole must be control or compute, not %q. Use values-control.yaml or values-compute.yaml, or --set clusterRole=control for a single cluster." $role) -}}
+{{- end -}}
+{{- range (index .root.Values.operators .operator).env -}}
+{{- if eq .name "LAB_CLUSTER_ROLE" -}}
+{{- fail "operators.*.env must not set LAB_CLUSTER_ROLE: set clusterRole" -}}
+{{- end -}}
+{{- end -}}
+- name: LAB_CLUSTER_ROLE
+  value: {{ $role | quote }}
+{{- end }}

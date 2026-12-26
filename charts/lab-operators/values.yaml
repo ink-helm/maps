@@ -3,6 +3,7 @@
 # Use this file as the base. Override with:
 #   values-control.yaml  — for control cluster (kubernetes + github + discord)
 #   values-compute.yaml  — for compute cluster (kubernetes + postgres)
+# lab-odoo, lab-kuma, lab-spire, lab-garnet and the Lab UI are off until you enable them.
 #
 # Fleet bundles reference these overlay files via helm.valuesFiles.
 #
@@ -31,6 +32,10 @@
 #
 # This overrides the default tag without changing anything else in the chart.
 # ─────────────────────────────────────────────────────────────────────────────
+
+# -- This cluster's part: control or compute. REQUIRED while lab or lab-kubernetes is enabled; there is no default.
+# values-control.yaml and values-compute.yaml set it. A single cluster that does both is control.
+clusterRole: ""
 
 # -- Namespace where all operator pods and RBAC resources are deployed.
 namespace: lab-system
@@ -85,6 +90,18 @@ operators:
         value: "Information"
       - name: Logging__LogLevel__KubeOps
         value: "Information"
+    # Upgrading does not restart running Deployments: differences from their desired YAML are listed on the shadow and
+    # applied at the next change to that Application. true applies them all at once (Application__ApplyExistingDrift).
+    applyExistingDrift: false
+    # Selectors for the NetworkPolicies built from Ingress and Egress, rendered as NetworkPolicy__<key>. The defaults
+    # fit a standard kube-dns, Kuma in kuma-system and gateways in lab-gateways. Change them before the first
+    # Egress if your cluster differs.
+    # reference/docs/lab-kubernetes.md lists every key and default.
+    networkPolicy: {}
+    #  Dns: kube-system/k8s-app=kube-dns
+    #  Telemetry: observability/app=otel-collector
+    # Other keys: NodeLocalDns, ControlPlane, ZoneEgress, ZonePort, MeshGateway, GatewayNamespace, ApiGateway,
+    # GarnetOperator, Monitoring, MetricsPort, TelemetryPorts (a list is given as {"0": 4317, "1": 4318}).
 
   github:
     # lab-github runs on the CONTROL cluster only.
@@ -175,3 +192,235 @@ operators:
         value: "Information"
       - name: Logging__LogLevel__KubeOps
         value: "Information"
+
+  # lab-odoo runs on the CONTROL cluster only. Needs an Odoo plan with API access; see docs/deploy.md.
+  odoo:
+    enabled: false
+    image: ghcr.io/ink-logic/lab-odoo
+    tag: latest
+    resources:
+      requests:
+        cpu: 50m
+        memory: 96Mi
+      limits:
+        cpu: 300m
+        memory: 256Mi
+    env:
+      - name: DOTNET_ENVIRONMENT
+        value: "Production"
+      - name: ASPNETCORE_URLS
+        value: "http://+:8080"
+      - name: Logging__LogLevel__Default
+        value: "Information"
+      - name: Logging__LogLevel__KubeOps
+        value: "Information"
+    # An Odoo Secret needs the keys url, login and apiKey. url is the only address the key is sent to.
+    # Secret names the operator may read. Empty allows any Secret an Odoo resource names. The operator also reads the
+    # credentials of other organizations, to stop two of them managing one database: list every Odoo Secret name.
+    credentialSecretNames: []
+
+  # lab-kuma runs on COMPUTE clusters only. Install Kuma, Envoy Gateway, the Gateway API CRDs and cert-manager
+  # first; they are not part of this chart. See docs/deploy.md.
+  kuma:
+    enabled: false
+    image: ghcr.io/ink-logic/lab-kuma
+    tag: latest
+    resources:
+      requests:
+        cpu: 50m
+        memory: 96Mi
+      limits:
+        cpu: 300m
+        memory: 256Mi
+    env:
+      - name: DOTNET_ENVIRONMENT
+        value: "Production"
+      - name: ASPNETCORE_URLS
+        value: "http://+:8080"
+      - name: Logging__LogLevel__Default
+        value: "Information"
+      - name: Logging__LogLevel__KubeOps
+        value: "Information"
+    # The "Kuma" settings section. See reference/docs/lab-kuma.md. If you change GatewayNamespace, set
+    # operators.kubernetes.networkPolicy.GatewayNamespace and MeshGateway to match.
+    config:
+      SystemNamespace: kuma-system
+      Zone: default
+      GatewayClass: lab-mesh
+      GatewayNamespace: lab-gateways
+      # "{gateway}" is replaced by the Gateway's name, which is what Envoy Gateway's GatewayNamespace mode needs.
+      GatewayAccount: "{gateway}"
+      # Added to listener ports 1-1023. Envoy Gateway uses 10000; use 0 for unshifted listeners.
+      PrivilegedPortOffset: 10000
+      SelfSignedIssuer: self-signed
+      LetsEncryptIssuer: letsencrypt
+      # Host name or single-label wildcard to the namespaces that may claim it (a name or a list).
+      #   "*.example.test": acme--platform
+      #   api.example.test: [acme--orders, acme--billing]
+      Hosts: {}
+      # true: refuse every host without an assignment. false: an unassigned host goes to the oldest route.
+      RequireHostAssignment: false
+
+  # lab-spire runs wherever a Spire resource exists. Register its source in Spire first; see docs/deploy.md.
+  spire:
+    enabled: false
+    image: ghcr.io/ink-logic/lab-spire
+    tag: latest
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        cpu: 300m
+        memory: 512Mi
+    env:
+      - name: DOTNET_ENVIRONMENT
+        value: "Production"
+      - name: ASPNETCORE_URLS
+        value: "http://+:8080"
+      - name: Logging__LogLevel__Default
+        value: "Information"
+      - name: Logging__LogLevel__KubeOps
+        value: "Information"
+    # The "Spire" settings section.
+    config:
+      # Plain HTTP to Spire and its token endpoint. Local development only.
+      AllowHttp: false
+    # A Spire Secret needs the keys url, tokenUrl, clientId and clientSecret (audience is optional). url is the only
+    # API address the token is sent to.
+    # Secret names the operator may read. Empty allows any Secret a Spire resource names.
+    credentialSecretNames: []
+
+  # lab-garnet runs on COMPUTE clusters only.
+  garnet:
+    enabled: false
+    image: ghcr.io/ink-logic/lab-garnet
+    tag: latest
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 300m
+        memory: 256Mi
+    env:
+      - name: DOTNET_ENVIRONMENT
+        value: "Production"
+      - name: ASPNETCORE_URLS
+        value: "http://+:8080"
+      - name: Logging__LogLevel__Default
+        value: "Information"
+      - name: Logging__LogLevel__KubeOps
+        value: "Information"
+    # The "Garnet" settings section. See reference/docs/lab-garnet.md.
+    config:
+      Image: ghcr.io/microsoft/garnet:2.2.15
+      PasswordOverlap: "1.00:00:00"
+      ResyncInterval: "00:05:00"
+      RetryDelay: "00:00:30"
+      AdminTimeout: "00:00:05"
+      ClusterDomain: cluster.local
+      CpuRequest: 100m
+      MemoryOverheadMiB: 192
+
+# -- The Lab web app (src/Lab.Ui). Disabled by default. The defaults grant no write and no Secret access.
+ui:
+  enabled: false
+  image: ghcr.io/ink-logic/lab-ui
+  tag: latest
+  replicas: 1
+  # Shown as a badge in the UI, for example "production".
+  environmentName: ""
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  # Sign-in. With neither mode the UI only writes YAML: no cluster access, no service account token, no RBAC.
+  auth:
+    # One shared administrator. Needs existingSecret.
+    passwordLogin: false
+    # A Secret YOU create in the release namespace. Password and key are never taken from values.
+    existingSecret: ""
+    adminPasswordKey: admin-password          # 16 characters or more
+    tokenSigningKeyKey: token-signing-key     # 32 characters or more
+    adminTokenMinutes: 480
+    loginRateLimit:
+      permitLimit: 10
+      windowSeconds: 60
+      # Failed attempts from all addresses in one window, after which every sign-in waits. It never blocks.
+      globalPermitLimit: 50
+      globalDelayMilliseconds: 2000
+    # Addresses or networks of the proxies in front, for example [10.0.12.0/28]. List only the ingress or gateway
+    # addresses: any pod in a trusted network can pretend to be any client. Empty means everyone behind the proxy
+    # shares one sign-in limit.
+    trustedProxies: []
+    keycloak:
+      enabled: false
+      authority: ""            # realm address this server uses for discovery
+      publicAuthority: ""      # realm address the browser uses, when different
+      clientId: lab-ui         # public client with PKCE; no client secret
+      audience: ""             # empty means clientId
+      scope: openid
+      requireHttpsMetadata: true
+      # Role to permissions (Read, Write). Empty keeps lab-admin = read and write, lab-viewer = read.
+      roleMappings: {}
+      #  lab-operator: [Read, Write]
+
+  resourceEditing:
+    # gitopsOnly (default): read and write YAML only. allowed: also grants create, update and delete on Lab kinds.
+    updateResources: gitopsOnly
+    # Allow edits of resources managed by Fleet, Helm, Argo CD or Flux. The next sync would revert them.
+    allowGitOpsManaged: false
+
+  secretEditing:
+    # disabled (default): no Secret access of any kind.
+    # create: adds the create verb on Secrets, in every namespace.
+    # manage: adds create and patch. WARNING: the Kubernetes response to a patch contains the Secret, so this gives
+    #         the UI's service account the ability to see Secret values.
+    mode: disabled
+    # More namespaces that stay closed for Secrets, on top of the built-in platform list. "*" works: ["house-*"].
+    platformNamespaces: []
+    # Only these organizations' Secrets may be written; empty means every one found. While empty, someone who may edit
+    # resources can create an Organization in a namespace that is not on the platform list, which opens it for Secrets.
+    # Set it where that matters.
+    organizations: []
+
+  service:
+    type: ClusterIP
+    port: 80
+
+  ingress:
+    enabled: false
+    className: ""
+    host: ""
+    tlsSecretName: ""
+    annotations: {}
+
+  # Gateway API. Needs the CRDs and a Gateway that you run.
+  httpRoute:
+    enabled: false
+    parentRefs: []
+    #  - name: public
+    #    namespace: gateways
+    hostnames: []
+    annotations: {}
+
+  # Extra environment variables. ResourceEditing__, SecretEditing__, Security__ and Kubernetes__ are refused here.
+  env: []
+
+# What the Git repositories that Lab manages may deploy with Fleet. Needs Kubernetes 1.30. See docs/deploy.md.
+#   guarded     everything they can deploy today, except FireFighters
+#   restricted  only what a team, product, org or cloud repository needs. Migrate existing Helm releases first.
+#   unrestricted  no limits: a repository can grant emergency access
+repositorySecurity:
+  mode: guarded
+  controlAgentNamespace: cattle-fleet-local-system
+  computeAgentNamespace: cattle-fleet-system
+  # Exact Kubernetes usernames. RBAC must independently permit the write.
+  emergencyUsers: []
+  # Example: [{role: product, group: cert-manager.io, resources: [certificates]}]
+  extraKinds: []

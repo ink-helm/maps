@@ -1,0 +1,126 @@
+{{/*
+new-operators.yaml — ServiceAccount, Deployment and Service for lab-odoo, lab-kuma, lab-spire and lab-garnet.
+
+operators.<name>.config is mounted as appsettings.Production.json, so that lists and keys such as
+"*.example.test" work. A variable in operators.<name>.env still overrides it.
+
+All four are disabled by default. Each runs as a single replica with the Recreate strategy: none uses leader
+election, and two copies must not reconcile (or rotate passwords, or report an inventory) at the same time.
+*/}}
+{{- $sections := dict "kuma" "Kuma" "spire" "Spire" "garnet" "Garnet" }}
+{{- range $key := list "odoo" "kuma" "spire" "garnet" }}
+{{- $operator := index $.Values.operators $key }}
+{{- if and $operator $operator.enabled }}
+{{- $name := printf "lab-%s" $key }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Values.namespace }}
+  labels:
+    {{- include "lab-operators.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: {{ $name }}
+{{- with $operator.config }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Values.namespace }}
+  labels:
+    {{- include "lab-operators.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: {{ $name }}
+data:
+  appsettings.Production.json: |
+    {{- dict (index $sections $key) . | toPrettyJson | nindent 4 }}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Values.namespace }}
+  labels:
+    {{- include "lab-operators.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: {{ $name }}
+    app.kubernetes.io/component: operator
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "lab-operators.selectorLabels" (dict "name" $name) | nindent 6 }}
+  template:
+    metadata:
+      {{- with $operator.config }}
+      annotations:
+        # Restarts the pod when the settings change.
+        checksum/config: {{ toJson . | sha256sum }}
+      {{- end }}
+      labels:
+        {{- include "lab-operators.labels" $ | nindent 8 }}
+        {{- include "lab-operators.selectorLabels" (dict "name" $name) | nindent 8 }}
+    spec:
+      serviceAccountName: {{ $name }}
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- include "lab-operators.podSecurityContext" $ | nindent 8 }}
+      containers:
+        - name: operator
+          image: "{{ $operator.image }}:{{ $operator.tag }}"
+          imagePullPolicy: {{ $.Values.imagePullPolicy }}
+          ports:
+            - name: health
+              containerPort: 8080
+              protocol: TCP
+          env:
+            {{- toYaml $operator.env | nindent 12 }}
+          livenessProbe:
+            {{- include "lab-operators.livenessProbe" $ | nindent 12 }}
+          readinessProbe:
+            {{- include "lab-operators.readinessProbe" $ | nindent 12 }}
+          resources:
+            {{- toYaml $operator.resources | nindent 12 }}
+          securityContext:
+            {{- include "lab-operators.containerSecurityContext" $ | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- if $operator.config }}
+            - name: config
+              mountPath: /app/appsettings.Production.json
+              subPath: appsettings.Production.json
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- if $operator.config }}
+        - name: config
+          configMap:
+            name: {{ $name }}
+        {{- end }}
+      terminationGracePeriodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Values.namespace }}
+  labels:
+    {{- include "lab-operators.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: {{ $name }}
+spec:
+  selector:
+    {{- include "lab-operators.selectorLabels" (dict "name" $name) | nindent 4 }}
+  ports:
+    - name: health
+      port: 8080
+      targetPort: health
+{{- end }}
+{{- end }}

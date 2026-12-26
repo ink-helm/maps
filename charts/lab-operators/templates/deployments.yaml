@@ -41,6 +41,30 @@ spec:
               protocol: TCP
           env:
             {{- toYaml .Values.operators.kubernetes.env | nindent 12 }}
+            {{- include "lab-operators.clusterRole" (dict "root" . "operator" "kubernetes") | nindent 12 }}
+            {{- if ne .Values.repositorySecurity.mode "unrestricted" }}
+            - name: LAB_REPOSITORY_SECURITY
+              value: {{ .Values.repositorySecurity.mode | quote }}
+            {{- end }}
+            {{- if eq .Values.repositorySecurity.mode "restricted" }}
+            - name: LAB_CONTROL_AGENT_NAMESPACE
+              value: {{ .Values.repositorySecurity.controlAgentNamespace | quote }}
+            - name: LAB_COMPUTE_AGENT_NAMESPACE
+              value: {{ .Values.repositorySecurity.computeAgentNamespace | quote }}
+            - name: LAB_REPOSITORY_CLEANUP_IMAGE
+              value: "{{ .Values.operators.kubernetes.image }}:{{ .Values.operators.kubernetes.tag }}"
+            {{- end }}
+            {{- if .Values.operators.kubernetes.applyExistingDrift }}
+            - name: Application__ApplyExistingDrift
+              value: "true"
+            {{- end }}
+            {{- $policy := deepCopy (.Values.operators.kubernetes.networkPolicy | default dict) }}
+            {{- if and (ne .Values.namespace "lab-system") (not (hasKey $policy "GarnetOperator")) }}
+            {{- $_ := set $policy "GarnetOperator" (printf "%s/app.kubernetes.io/name=lab-garnet" .Values.namespace) }}
+            {{- end }}
+            {{- with $policy }}
+            {{- include "lab-operators.configEnv" (dict "prefix" "NetworkPolicy" "value" .) | nindent 12 }}
+            {{- end }}
           livenessProbe:
             {{- include "lab-operators.livenessProbe" . | nindent 12 }}
           readinessProbe:
@@ -257,6 +281,7 @@ spec:
               protocol: TCP
           env:
             {{- toYaml .Values.operators.lab.env | nindent 12 }}
+            {{- include "lab-operators.clusterRole" (dict "root" . "operator" "lab") | nindent 12 }}
           livenessProbe:
             {{- include "lab-operators.livenessProbe" . | nindent 12 }}
           readinessProbe:

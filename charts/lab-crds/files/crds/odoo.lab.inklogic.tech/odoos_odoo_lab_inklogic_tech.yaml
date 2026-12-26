@@ -1,0 +1,130 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: odoos.odoo.lab.inklogic.tech
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  conversion:
+    strategy: None
+  group: odoo.lab.inklogic.tech
+  names:
+    kind: Odoo
+    listKind: OdooList
+    plural: odoos
+    singular: odoo
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          spec:
+            properties:
+              accounting:
+                properties:
+                  knowledgeArticleId:
+                    format: int32
+                    type: integer
+                  memberGroupId:
+                    format: int32
+                    type: integer
+                  ownerGroupId:
+                    format: int32
+                    type: integer
+                  team:
+                    maxLength: 253
+                    minLength: 1
+                    pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                    type: string
+                type: object
+              credentialsRef:
+                maxLength: 253
+                minLength: 1
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                type: string
+              database:
+                type: string
+              default:
+                properties:
+                  emailDomain:
+                    type: string
+                required:
+                - emailDomain
+                type: object
+              internal:
+                properties:
+                  groupId:
+                    format: int32
+                    type: integer
+                  knowledgeArticleId:
+                    format: int32
+                    type: integer
+                type: object
+              require2fa:
+                enum:
+                - notRequired
+                - required
+                - requiredSecure
+                - NotRequired
+                - Required
+                - RequiredSecure
+                type: string
+              url:
+                nullable: true
+                type: string
+            required:
+            - credentialsRef
+            - database
+            - default
+            type: object
+          status:
+            properties:
+              conditions:
+                items:
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      type: string
+                    message:
+                      type: string
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  type: object
+                type: array
+              lastAttemptedAt:
+                format: date-time
+                nullable: true
+                type: string
+              lastReconciledAt:
+                format: date-time
+                nullable: true
+                type: string
+              message:
+                nullable: true
+                type: string
+              phase:
+                enum:
+                - pending
+                - provisioning
+                - ready
+                - failed
+                - deleting
+                - Pending
+                - Provisioning
+                - Ready
+                - Failed
+                - Deleting
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

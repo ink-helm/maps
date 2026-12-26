@@ -1,0 +1,5 @@
+{{- if and .Values.ui.enabled (ne (.Values.ui.secretEditing.mode | toString) "disabled") (not .Values.ui.secretEditing.organizations) }}
+WARNING: ui.secretEditing.mode is {{ .Values.ui.secretEditing.mode }} and ui.secretEditing.organizations is empty.
+Someone who may edit resources can create an Organization in a namespace that is not on the platform list, which
+opens that namespace for Secrets. Where that matters, set ui.secretEditing.organizations to your organizations.
+{{- end }}

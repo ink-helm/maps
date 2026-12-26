@@ -2,7 +2,11 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   name: githubs.github.lab.inklogic.tech
+  annotations:
+    helm.sh/resource-policy: keep
 spec:
+  conversion:
+    strategy: None
   group: github.lab.inklogic.tech
   names:
     kind: Github
@@ -20,14 +24,23 @@ spec:
               archive:
                 type: boolean
               credentialsRef:
-                type: string
-              organisation:
-                nullable: true
+                maxLength: 253
+                minLength: 1
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
                 type: string
               enablePro:
                 type: boolean
-              require2Fa:
+              organisation:
+                nullable: true
+                type: string
+              organization:
+                nullable: true
+                type: string
+              require2fa:
                 enum:
+                - notRequired
+                - required
+                - requiredSecure
                 - NotRequired
                 - Required
                 - RequiredSecure
@@ -36,11 +49,28 @@ spec:
                 nullable: true
                 properties:
                   secretRef:
+                    maxLength: 253
+                    minLength: 1
+                    pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
                     type: string
                   url:
                     type: string
                 type: object
+              require2Fa:
+                enum:
+                - notRequired
+                - required
+                - requiredSecure
+                - NotRequired
+                - Required
+                - RequiredSecure
+                type: string
+                description: Deprecated. Use require2fa.
+            required:
+            - credentialsRef
             type: object
+        required:
+        - spec
         type: object
     served: true
     storage: true

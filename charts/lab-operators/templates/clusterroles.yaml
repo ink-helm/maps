@@ -75,7 +75,7 @@ rules:
     resources: ["bundles"]
     verbs: ["get", "list", "watch", "create", "update", "delete"]
 
-  # Fleet GitRepos — upsert via CustomObjectUpsertHelper; delete on product/deployment-target cleanup
+  # RepositoryRemoval lists GitRepos and Bundles before retiring access in a workspace.
   - apiGroups: ["fleet.cattle.io"]
     resources: ["gitrepos"]
     verbs: ["get", "list", "watch", "create", "update", "delete"]
@@ -83,7 +83,7 @@ rules:
   # Fleet bundle namespace mappings — upsert only (Organization/Cloud/Team controllers)
   - apiGroups: ["fleet.cattle.io"]
     resources: ["bundlenamespacemappings"]
-    verbs: ["get", "list", "watch", "create", "update"]
+    verbs: ["get", "list", "watch", "create", "update", "delete"]
 
   # Fleet workspace read GlobalRole escalation — operator must hold every permission it grants
   # (FleetWorkspaceGlobalRoleApplicator.BuildReadRoleBody namespacedRules)
@@ -146,10 +146,11 @@ rules:
     resources: ["clusterregistrationtokens"]
     verbs: ["get"]
 
-  # Rancher provisioning clusters — managed by KubernetesClusterController (no list path)
+  # Rancher provisioning clusters — managed by KubernetesClusterController (no list path). Never delete: removing the
+  # Lab resource leaves the real cluster alone
   - apiGroups: ["provisioning.cattle.io"]
     resources: ["clusters"]
-    verbs: ["get", "create", "update", "patch", "delete"]
+    verbs: ["get", "create", "update", "patch"]
 
   # Core Kubernetes resources
   - apiGroups: [""]
@@ -176,9 +177,45 @@ rules:
     resources: ["horizontalpodautoscalers"]
     verbs: ["get", "create", "update", "delete"]
 
-  # Kuma mesh resources — managed by ApplicationController for service mesh registration (delete on app removal)
+  # Kuma resources that earlier releases created: hand a MeshService over to its Service, remove the rest
+  # (ApplicationNetwork.RetireAsync, ApplicationKubernetesFinalizer). Kuma now generates MeshServices itself.
   - apiGroups: ["kuma.io"]
-    resources: ["meshservices", "meshhttproutes"]
+    resources: ["meshservices"]
+    verbs: ["get", "patch", "delete"]
+
+  - apiGroups: ["kuma.io"]
+    resources: ["meshhttproutes"]
+    verbs: ["get", "delete"]
+
+  # Mesh access must be in place before an Application joins (ApplicationNetwork), and dataplanes show which Pods are
+  # in a mesh (NetworkPolicies)
+  - apiGroups: ["kuma.io"]
+    resources: ["meshtrafficpermissions", "meshpassthroughs", "dataplanes"]
+    verbs: ["list"]
+
+  # Ingress and Egress: watched and turned into NetworkPolicies (IngressController, EgressController, NetworkPolicies)
+  - apiGroups: ["product.lab.inklogic.tech"]
+    resources: ["ingresses", "egresses"]
+    verbs: ["get", "list", "watch"]
+
+  # ExposeRoute: route handover (ApplicationController) and admitted gateway ports (NetworkPolicies)
+  - apiGroups: ["mesh.lab.inklogic.tech"]
+    resources: ["exposeroutes"]
+    verbs: ["get", "list"]
+
+  # Mesh and ApiGateway: which gateway Pods may reach a namespace (NetworkPolicies)
+  - apiGroups: ["mesh.lab.inklogic.tech"]
+    resources: ["meshes", "apigateways"]
+    verbs: ["list"]
+
+  # NetworkPolicies lab-ingress and lab-egress (NetworkPolicies.SyncAsync)
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["networkpolicies"]
+    verbs: ["get", "create", "update", "delete"]
+
+  # Application Services (ApplicationNetwork), and Services behind routes, databases and caches (NetworkPolicies)
+  - apiGroups: [""]
+    resources: ["services"]
     verbs: ["get", "create", "update", "delete"]
 
   # KubeOps leader election
@@ -204,6 +241,7 @@ metadata:
     {{- include "lab-operators.labels" . | nindent 4 }}
     app.kubernetes.io/name: lab-github
 rules:
+  # ApprovalReader lists Teams, Accounts and Members for repository and FireFighter decisions.
   # Core Lab CRDs — read-only watch (UseReadOnlyCoreWatch; no Core finalizer patches)
   - apiGroups: ["lab.inklogic.tech"]
     resources:
@@ -225,19 +263,19 @@ rules:
     resources: ["githubs"]
     verbs: ["get", "list", "watch"]
 
-  # GithubShadow CRD — provider webhook reconciliation (GithubController)
+  # GithubShadow CRD — provider webhook reconciliation (GithubController); patch backfills owner references (GenericShadowService.BackfillOwnerAsync)
   - apiGroups: ["github.lab.inklogic.tech"]
     resources: ["githubshadows"]
-    verbs: ["get", "create"]
+    verbs: ["get", "create", "patch"]
 
   - apiGroups: ["github.lab.inklogic.tech"]
     resources: ["githubshadows/status"]
     verbs: ["update"]
 
-  # Shared Shadow CRD — tech operator shadow lifecycle (GenericShadowService)
+  # Shared Shadow CRD — shadow lifecycle; watch and update attach the Shadow finalizers (*ShadowControllers), lifecycle (GenericShadowService)
   - apiGroups: ["lab.inklogic.tech"]
     resources: ["shadows"]
-    verbs: ["get", "list", "create", "delete"]
+    verbs: ["get", "list", "watch", "create", "update", "delete"]
 
   - apiGroups: ["lab.inklogic.tech"]
     resources: ["shadows/status"]
@@ -291,10 +329,10 @@ rules:
     resources: ["discords"]
     verbs: ["get", "list", "watch"]
 
-  # Shared Shadow CRD — tech operator shadow lifecycle (GenericShadowService)
+  # Shared Shadow CRD — shadow lifecycle; watch and update attach the Shadow finalizers (*ShadowControllers), lifecycle (GenericShadowService)
   - apiGroups: ["lab.inklogic.tech"]
     resources: ["shadows"]
-    verbs: ["get", "list", "create", "delete"]
+    verbs: ["get", "list", "watch", "create", "patch", "update", "delete"]
 
   - apiGroups: ["lab.inklogic.tech"]
     resources: ["shadows/status"]
@@ -349,6 +387,38 @@ rules:
       - zones
       - deploymenttargets
     verbs: ["get", "list", "watch", "patch", "update"]
+
+  # Core product and mesh kinds: watch and finalizer (CoreCrdController, CoreLabFinalizer)
+  - apiGroups: ["product.lab.inklogic.tech"]
+    resources: ["ingresses", "egresses", "caches", "applications"]
+    verbs: ["get", "list", "watch", "patch", "update"]
+
+  - apiGroups: ["mesh.lab.inklogic.tech"]
+    resources: ["exposeroutes", "meshes", "apigateways"]
+    verbs: ["get", "list", "watch", "patch", "update"]
+
+  # Their status, aggregated from shadows (CoreCrdController, ShadowController)
+  - apiGroups: ["product.lab.inklogic.tech"]
+    resources: ["ingresses/status", "egresses/status", "caches/status", "applications/status"]
+    verbs: ["update"]
+
+  - apiGroups: ["mesh.lab.inklogic.tech"]
+    resources: ["exposeroutes/status", "meshes/status", "apigateways/status"]
+    verbs: ["update"]
+
+  # Database: Lab owns the finalizer that applies spec.deletionPolicy
+  - apiGroups: ["postgres.lab.inklogic.tech"]
+    resources: ["databases"]
+    verbs: ["get", "list", "watch", "update", "patch"]
+
+  - apiGroups: ["postgres.lab.inklogic.tech"]
+    resources: ["databases/status"]
+    verbs: ["update"]
+
+  # Whether the namespace a resource would use already exists (NameClaims.ResolveAsync)
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get"]
 
   # OrganizationPrimer delete — Lab initiates deletion once all shadows are Ready
   - apiGroups: ["lab.inklogic.tech"]
@@ -412,7 +482,13 @@ rules:
       - teams
       - accounts
       - firefighters
+      - members
     verbs: ["get", "list", "watch"]
+
+  # The rest of the access inventory, listed cluster-wide (AccessInventory.ReadAsync)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["products", "deploymenttargets"]
+    verbs: ["list"]
 
   # Postgres provider CRD — targeted get (PostgresProviderContextResolver; not watched)
   - apiGroups: ["postgres.lab.inklogic.tech"]
@@ -444,19 +520,24 @@ rules:
     resources: ["restores/status"]
     verbs: ["update"]
 
-  # Shared Shadow CRD — tech operator shadow lifecycle (PostgresShadowService / GenericShadowService)
+  # Shared Shadow CRD — shadow lifecycle; watch and update attach the Shadow finalizers (*ShadowControllers), lifecycle (PostgresShadowService / GenericShadowService)
   - apiGroups: ["lab.inklogic.tech"]
     resources: ["shadows"]
-    verbs: ["get", "list", "create", "delete"]
+    verbs: ["get", "list", "watch", "create", "patch", "update", "delete"]
 
   - apiGroups: ["lab.inklogic.tech"]
     resources: ["shadows/status"]
     verbs: ["update"]
 
-  # CNPG tech cluster CRD — managed by PostgresClusterController
+  # OperatorRegistration in namespace default (PostgresOperatorBootstrapService)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["operatorregistrations"]
+    verbs: ["get", "create", "update"]
+
+  # CNPG tech cluster CRD — managed by PostgresClusterController. Never delete: Lab must not delete a Postgres server
   - apiGroups: ["postgresql.cnpg.io"]
     resources: ["clusters"]
-    verbs: ["get", "create", "update", "delete"]
+    verbs: ["get", "create", "update"]
 
   # S3 ObjectStore CRD — read by ObjectStoreResolver
   - apiGroups: ["s3.lab.inklogic.tech"]
@@ -487,4 +568,449 @@ rules:
   - apiGroups: ["coordination.k8s.io"]
     resources: ["leases"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+{{- end }}
+
+{{- if .Values.operators.odoo.enabled }}
+---
+# ClusterRole for lab-odoo (control cluster)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: lab-odoo
+  labels:
+    {{- include "lab-operators.labels" . | nindent 4 }}
+    app.kubernetes.io/name: lab-odoo
+rules:
+  # Odoo setup in every organization; database ownership compares them (OdooController, LabInventory.OrganizationResourcesAsync)
+  - apiGroups: ["odoo.lab.inklogic.tech"]
+    resources: ["odoos"]
+    verbs: ["get", "list", "watch"]
+
+  # Odoo conditions (ProviderReconciler)
+  - apiGroups: ["odoo.lab.inklogic.tech"]
+    resources: ["odoos/status"]
+    verbs: ["update"]
+
+  # Core resources, read only (controllers, finalizers, LabInventory)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["accounts", "teams", "members"]
+    verbs: ["get", "list", "watch"]
+
+  # Own shadows; watch and update attach the cleanup finalizer (OdooShadowControllers); ownership reads other organizations (OdooGateway)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["shadows"]
+    verbs: ["get", "list", "watch", "create", "patch", "update", "delete"]
+
+  # Shadow status (GenericShadowService.UpdateStatusAsync)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["shadows/status"]
+    verbs: ["update"]
+
+  # OperatorRegistration in namespace default (bootstrap service)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["operatorregistrations"]
+    verbs: ["get", "create", "update"]
+
+  # API login and key, also of other organizations to compare databases (OdooConnector, OdooGateway)
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get"]
+    {{- with .Values.operators.odoo.credentialSecretNames }}
+    resourceNames:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+{{- end }}
+
+{{- if .Values.operators.kuma.enabled }}
+---
+# ClusterRole for lab-kuma (compute cluster)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: lab-kuma
+  labels:
+    {{- include "lab-operators.labels" . | nindent 4 }}
+    app.kubernetes.io/name: lab-kuma
+rules:
+  # Inputs; status is shadow only (controllers, KumaReconciler.ReadAsync)
+  - apiGroups: ["mesh.lab.inklogic.tech"]
+    resources: ["meshes", "apigateways", "exposeroutes"]
+    verbs: ["get", "list", "watch"]
+
+  # Inputs; status is shadow only (IngressController, EgressController)
+  - apiGroups: ["product.lab.inklogic.tech"]
+    resources: ["ingresses", "egresses"]
+    verbs: ["get", "list", "watch"]
+
+  # Database and cache dependencies of Applications (KumaReconciler.ReadDependenciesAsync)
+  - apiGroups: ["product.lab.inklogic.tech"]
+    resources: ["applications"]
+    verbs: ["list"]
+
+  # Which Secret a database uses (KumaReconciler.ReadDependenciesAsync)
+  - apiGroups: ["postgres.lab.inklogic.tech"]
+    resources: ["databases"]
+    verbs: ["get"]
+
+  # Other Pods in Application namespaces, which hold back enrolling a namespace (KumaReconciler.ReadAsync)
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+
+  # Egress targets (KumaReconciler.ReadAsync)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["products"]
+    verbs: ["list"]
+
+  # Own shadows and their cleanup finalizer (KumaShadowService, KumaShadowControllers, GuardedShadowFinalizer)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["shadows"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+
+  # Shadow status (GenericShadowService.UpdateStatusAsync)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["shadows/status"]
+    verbs: ["update"]
+
+  # OperatorRegistration in namespace default (bootstrap service)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["operatorregistrations"]
+    verbs: ["get", "create", "update"]
+
+  # Backend Services (KumaReconciler.ReadAsync)
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["list"]
+
+  # TLS Secrets of ExposeRoutes (tls.crt and tls.key checked), and host and port of Application dependency Secrets (KumaReconciler)
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get"]
+
+  # Observed Kuma state (KumaReconciler.ReadAsync)
+  - apiGroups: ["kuma.io"]
+    resources: ["dataplanes", "meshservices"]
+    verbs: ["list"]
+
+  # Generated Kuma resources (KumaReconciler apply and prune)
+  - apiGroups: ["kuma.io"]
+    resources: ["meshes", "meshidentities", "meshpassthroughs", "meshtrafficpermissions", "meshexternalservices"]
+    verbs: ["list", "create", "update", "delete"]
+
+  # Generated Gateway API resources (KumaReconciler)
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["gateways", "httproutes", "tcproutes", "referencegrants"]
+    verbs: ["list", "create", "update", "delete"]
+
+  # Certificates for TLS listeners (KumaReconciler)
+  - apiGroups: ["cert-manager.io"]
+    resources: ["certificates"]
+    verbs: ["list", "create", "update", "delete"]
+{{- end }}
+
+{{- if .Values.operators.spire.enabled }}
+---
+# ClusterRole for lab-spire. It reads no observed Secret and writes no reported resource.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: lab-spire
+  labels:
+    {{- include "lab-operators.labels" . | nindent 4 }}
+    app.kubernetes.io/name: lab-spire
+rules:
+  # Setup resources; patch manages the clear-source finalizer (SpireController, Connections)
+  - apiGroups: ["spire.lab.inklogic.tech"]
+    resources: ["spires"]
+    verbs: ["get", "list", "watch", "patch"]
+
+  # Ready condition (Connections.StatusAsync)
+  - apiGroups: ["spire.lab.inklogic.tech"]
+    resources: ["spires/status"]
+    verbs: ["patch"]
+
+  # Reported kinds, listed and watched cluster-wide (Inventory, Projection.Contracts)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["organizations", "teams", "members", "accounts", "products", "environments", "zones", "clouds", "deploymenttargets", "teamoperations", "firefighters"]
+    verbs: ["list", "watch"]
+
+  # Reported product kinds (Inventory)
+  - apiGroups: ["product.lab.inklogic.tech"]
+    resources: ["applications", "archreviews", "operationalnotes", "releasenotes", "incidentnotes", "maintenancenotes", "ingresses", "egresses", "productportals", "caches"]
+    verbs: ["list", "watch"]
+
+  # Reported mesh kinds (Inventory), read again for Spire's own shadow (CoreResourceController)
+  - apiGroups: ["mesh.lab.inklogic.tech"]
+    resources: ["exposeroutes", "meshes", "apigateways"]
+    verbs: ["get", "list", "watch"]
+
+  # Reported Api and Client (Inventory)
+  - apiGroups: ["api.inklogic.tech"]
+    resources: ["apis", "clients"]
+    verbs: ["list", "watch"]
+
+  # Reported setup (Inventory)
+  - apiGroups: ["odoo.lab.inklogic.tech"]
+    resources: ["odoos"]
+    verbs: ["list", "watch"]
+
+  # Reported setup (Inventory)
+  - apiGroups: ["github.lab.inklogic.tech"]
+    resources: ["githubs"]
+    verbs: ["list", "watch"]
+
+  # Reported setup (Inventory)
+  - apiGroups: ["discord.lab.inklogic.tech"]
+    resources: ["discords"]
+    verbs: ["list", "watch"]
+
+  # Reported platform kinds (Inventory)
+  - apiGroups: ["kubernetes.lab.inklogic.tech"]
+    resources: ["ranchers", "clusters"]
+    verbs: ["list", "watch"]
+
+  # Reported Postgres kinds (Inventory)
+  - apiGroups: ["postgres.lab.inklogic.tech"]
+    resources: ["clusters", "postgres", "databases"]
+    verbs: ["list", "watch"]
+
+  # Reported object stores (Inventory)
+  - apiGroups: ["s3.lab.inklogic.tech"]
+    resources: ["objectstores"]
+    verbs: ["list", "watch"]
+
+  # Reported operator results; own shadows with owner references (SpireShadowService, Reporter)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["shadows"]
+    verbs: ["get", "list", "watch", "create", "patch", "delete"]
+
+  # Shadow status (GenericShadowService.UpdateStatusAsync)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["shadows/status"]
+    verbs: ["update"]
+
+  # OperatorRegistration in namespace default (bootstrap service)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["operatorregistrations"]
+    verbs: ["get", "create", "update"]
+
+  # Client credentials named by a Spire resource (KubernetesSecretReader). Set operators.spire.credentialSecretNames to restrict by name
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get"]
+    {{- with .Values.operators.spire.credentialSecretNames }}
+    resourceNames:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+{{- end }}
+
+{{- if .Values.operators.garnet.enabled }}
+---
+# ClusterRole for lab-garnet (compute cluster)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: lab-garnet
+  labels:
+    {{- include "lab-operators.labels" . | nindent 4 }}
+    app.kubernetes.io/name: lab-garnet
+rules:
+  # Input; status is shadow only (CacheController)
+  - apiGroups: ["product.lab.inklogic.tech"]
+    resources: ["caches"]
+    verbs: ["get", "list", "watch"]
+
+  # Own shadows and their cleanup finalizer (GarnetShadowService, CacheGarnetShadowController, GuardedShadowFinalizer)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["shadows"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+
+  # Shadow status (GenericShadowService.UpdateStatusAsync)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["shadows/status"]
+    verbs: ["update"]
+
+  # OperatorRegistration in namespace default (bootstrap service)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["operatorregistrations"]
+    verbs: ["get", "create", "update"]
+
+  # cache-{name} and garnet-state-{name}, read by name only (CacheProvisioner)
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "create", "update", "delete"]
+
+  # Cache Service (CacheProvisioner)
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "create", "update", "delete"]
+
+  # Cache server (CacheProvisioner)
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "create", "update", "delete"]
+
+  # Release the finalizer when the namespace is terminating (CacheGarnetFinalizer)
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get"]
+{{- end }}
+
+{{- if and .Values.ui.enabled (include "lab-operators.uiSignIn" .) }}
+---
+# Lab UI with a sign-in mode: read Lab resources. No Secret access.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: lab-ui
+  labels:
+    {{- include "lab-operators.labels" . | nindent 4 }}
+    app.kubernetes.io/name: lab-ui
+rules:
+  # Show resources (ResourceApi list and get)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["accounts", "clouds", "deploymenttargets", "environments", "firefighters", "members", "operatorregistrations", "organizationprimers", "organizations", "products", "shadows", "teamoperations", "teams", "zones"]
+    verbs: ["get", "list"]
+
+  # Show resources (ResourceApi list and get)
+  - apiGroups: ["api.inklogic.tech"]
+    resources: ["apis", "clients"]
+    verbs: ["get", "list"]
+
+  # Show resources (ResourceApi list and get)
+  - apiGroups: ["discord.lab.inklogic.tech"]
+    resources: ["accountdiscordshadows", "discords", "discordshadows", "firefighterdiscordshadows", "memberdiscordshadows", "organizationdiscordshadows", "teamdiscordshadows"]
+    verbs: ["get", "list"]
+
+  # Show resources (ResourceApi list and get)
+  - apiGroups: ["github.lab.inklogic.tech"]
+    resources: ["githubs"]
+    verbs: ["get", "list"]
+
+  # Show resources (ResourceApi list and get)
+  - apiGroups: ["kubernetes.lab.inklogic.tech"]
+    resources: ["clusters", "ranchers"]
+    verbs: ["get", "list"]
+
+  # Show resources (ResourceApi list and get)
+  - apiGroups: ["mesh.lab.inklogic.tech"]
+    resources: ["apigateways", "exposeroutes", "meshes"]
+    verbs: ["get", "list"]
+
+  # Show resources (ResourceApi list and get)
+  - apiGroups: ["odoo.lab.inklogic.tech"]
+    resources: ["odoos"]
+    verbs: ["get", "list"]
+
+  # Show resources (ResourceApi list and get)
+  - apiGroups: ["postgres.lab.inklogic.tech"]
+    resources: ["backups", "clusters", "databases", "postgres", "restores"]
+    verbs: ["get", "list"]
+
+  # Show resources (ResourceApi list and get)
+  - apiGroups: ["product.lab.inklogic.tech"]
+    resources: ["applications", "archreviews", "caches", "egresses", "incidentnotes", "ingresses", "maintenancenotes", "operationalnotes", "productportals", "releasenotes"]
+    verbs: ["get", "list"]
+
+  # Show resources (ResourceApi list and get)
+  - apiGroups: ["s3.lab.inklogic.tech"]
+    resources: ["objectstores"]
+    verbs: ["get", "list"]
+
+  # Show resources (ResourceApi list and get)
+  - apiGroups: ["spire.lab.inklogic.tech"]
+    resources: ["spires"]
+    verbs: ["get", "list"]
+{{- end }}
+
+{{- if and .Values.ui.enabled (include "lab-operators.uiSignIn" .) (eq .Values.ui.resourceEditing.updateResources "allowed") }}
+---
+# Only with ui.resourceEditing.updateResources: allowed.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: lab-ui-resources
+  labels:
+    {{- include "lab-operators.labels" . | nindent 4 }}
+    app.kubernetes.io/name: lab-ui-resources
+rules:
+  # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["accounts", "clouds", "deploymenttargets", "environments", "firefighters", "members", "organizationprimers", "organizations", "products", "teamoperations", "teams", "zones"]
+    verbs: ["create", "update", "delete"]
+
+  # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
+  - apiGroups: ["api.inklogic.tech"]
+    resources: ["apis", "clients"]
+    verbs: ["create", "update", "delete"]
+
+  # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
+  - apiGroups: ["discord.lab.inklogic.tech"]
+    resources: ["discords"]
+    verbs: ["create", "update", "delete"]
+
+  # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
+  - apiGroups: ["github.lab.inklogic.tech"]
+    resources: ["githubs"]
+    verbs: ["create", "update", "delete"]
+
+  # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
+  - apiGroups: ["kubernetes.lab.inklogic.tech"]
+    resources: ["clusters", "ranchers"]
+    verbs: ["create", "update", "delete"]
+
+  # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
+  - apiGroups: ["mesh.lab.inklogic.tech"]
+    resources: ["apigateways", "exposeroutes", "meshes"]
+    verbs: ["create", "update", "delete"]
+
+  # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
+  - apiGroups: ["odoo.lab.inklogic.tech"]
+    resources: ["odoos"]
+    verbs: ["create", "update", "delete"]
+
+  # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
+  - apiGroups: ["postgres.lab.inklogic.tech"]
+    resources: ["backups", "clusters", "databases", "postgres", "restores"]
+    verbs: ["create", "update", "delete"]
+
+  # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
+  - apiGroups: ["product.lab.inklogic.tech"]
+    resources: ["applications", "archreviews", "caches", "egresses", "incidentnotes", "ingresses", "maintenancenotes", "operationalnotes", "productportals", "releasenotes"]
+    verbs: ["create", "update", "delete"]
+
+  # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
+  - apiGroups: ["s3.lab.inklogic.tech"]
+    resources: ["objectstores"]
+    verbs: ["create", "update", "delete"]
+
+  # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
+  - apiGroups: ["spire.lab.inklogic.tech"]
+    resources: ["spires"]
+    verbs: ["create", "update", "delete"]
+{{- end }}
+
+{{- if and .Values.ui.enabled (include "lab-operators.uiSignIn" .) (ne .Values.ui.secretEditing.mode "disabled") }}
+---
+# Only with ui.secretEditing.mode: create or manage. There is never get, list, watch, update or delete.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: lab-ui-secrets
+  labels:
+    {{- include "lab-operators.labels" . | nindent 4 }}
+    app.kubernetes.io/name: lab-ui-secrets
+rules:
+  # Create Secrets, and check existence with a dry-run create (SecretApi)
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+  {{- if eq .Values.ui.secretEditing.mode "manage" }}
+  # WARNING: manage needs patch, and the Kubernetes response to a patch contains the whole Secret. This gives the
+  # UI's service account the ability to see Secret values, in every namespace.
+  # Replace values with server-side apply (SecretApi)
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["patch"]
+  {{- end }}
 {{- end }}

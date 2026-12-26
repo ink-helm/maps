@@ -1,0 +1,96 @@
+{{- if and (eq .Values.repositorySecurity.mode "guarded") .Values.operators.kubernetes.enabled }}
+{{- $agent := ternary .Values.repositorySecurity.controlAgentNamespace .Values.repositorySecurity.computeAgentNamespace (eq .Values.clusterRole "control") }}
+# Fleet looks for the account beside its agent. It has the rights that the agent gave these repositories before;
+# the admission rules can tell it apart from the agent, which delivers Lab's own copies.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: lab-repo-shared, namespace: {{ $agent }}}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: lab-repo-shared}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cluster-admin}
+subjects: [{kind: ServiceAccount, name: lab-repo-shared, namespace: {{ $agent }}}]
+{{- end }}
+{{- if and (eq .Values.repositorySecurity.mode "restricted") .Values.operators.kubernetes.enabled }}
+{{- $catalog := .Files.Get "repository-kinds.yaml" | fromYaml }}
+{{- $verbs := "[get, list, watch, create, update, patch, delete]" }}
+{{- range $role := list "org" "team" "product" "cloud" }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: lab-repo-{{ $role }}
+rules:
+  - apiGroups: [""]
+    resources: [secrets, configmaps]
+    verbs: {{ $verbs }}
+  {{- range $group, $kinds := $catalog }}
+  {{- $resources := list }}
+  {{- range $kind, $roles := $kinds }}
+  {{- if has $role $roles }}{{ $resources = append $resources $kind }}{{ end }}
+  {{- end }}
+  {{- if $resources }}
+  - apiGroups: [{{ $group | quote }}]
+    resources: {{ $resources | toJson }}
+    verbs: {{ $verbs }}
+  {{- end }}
+  {{- end }}
+  {{- if or (eq $role "product") (eq $role "cloud") }}
+  - apiGroups: [""]
+    resources: [pods, services, persistentvolumeclaims, serviceaccounts, replicationcontrollers, resourcequotas, limitranges]
+    verbs: {{ $verbs }}
+  - apiGroups: [apps]
+    resources: [deployments, daemonsets, statefulsets, replicasets]
+    verbs: {{ $verbs }}
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: {{ $verbs }}
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: {{ $verbs }}
+  - apiGroups: [policy]
+    resources: [poddisruptionbudgets]
+    verbs: {{ $verbs }}
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses, networkpolicies]
+    verbs: {{ $verbs }}
+  # Without bind or escalate, Kubernetes refuses any grant that exceeds this role.
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [roles, rolebindings]
+    verbs: {{ $verbs }}
+  {{- end }}
+  {{- if eq $role "cloud" }}
+  - apiGroups: [""]
+    resources: [namespaces, persistentvolumes, nodes]
+    verbs: {{ $verbs }}
+  - apiGroups: [storage.k8s.io]
+    resources: [storageclasses, csidrivers, csinodes, volumeattachments]
+    verbs: {{ $verbs }}
+  - apiGroups: [apiextensions.k8s.io]
+    resources: [customresourcedefinitions]
+    verbs: {{ $verbs }}
+  - apiGroups: [admissionregistration.k8s.io]
+    resources: [validatingadmissionpolicies, validatingadmissionpolicybindings, mutatingwebhookconfigurations, validatingwebhookconfigurations]
+    verbs: {{ $verbs }}
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [clusterroles, clusterrolebindings]
+    verbs: {{ $verbs }}
+  {{- end }}
+  {{- range $rule := $.Values.repositorySecurity.extraKinds }}
+  {{- if or (not (has $rule.role (list "org" "team" "product" "cloud"))) (not (regexMatch "^[a-z0-9.-]+$" $rule.group)) (hasKey $catalog $rule.group) (hasSuffix ".k8s.io" $rule.group) (hasSuffix ".cattle.io" $rule.group) (has $rule.group (list "apps" "batch" "policy" "autoscaling")) }}
+  {{- fail "extraKinds requires a repository role and a third-party API group" }}
+  {{- end }}
+  {{- range $resource := $rule.resources }}
+  {{- if not (regexMatch "^[a-z][a-z0-9-]*$" $resource) }}{{ fail "extraKinds requires explicit resource names without subresources" }}{{ end }}
+  {{- end }}
+  {{- if eq $rule.role $role }}
+  - apiGroups: [{{ $rule.group | quote }}]
+    resources: {{ required "extraKinds requires resources" $rule.resources | toJson }}
+    verbs: {{ $verbs }}
+  {{- end }}
+  {{- end }}
+{{- end }}
+{{- end }}

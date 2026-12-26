@@ -2,7 +2,11 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   name: products.lab.inklogic.tech
+  annotations:
+    helm.sh/resource-policy: keep
 spec:
+  conversion:
+    strategy: None
   group: lab.inklogic.tech
   names:
     kind: Product
@@ -15,21 +19,94 @@ spec:
     schema:
       openAPIV3Schema:
         properties:
+          spec:
+            properties:
+              deploymentTargets:
+                items:
+                  properties:
+                    environment:
+                      maxLength: 253
+                      minLength: 0
+                      pattern: ^$|^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                      type: string
+                    matchExpressions:
+                      items:
+                        properties:
+                          key:
+                            type: string
+                          operator:
+                            type: string
+                          value:
+                            type: string
+                        type: object
+                      type: array
+                  type: object
+                nullable: true
+                type: array
+              description:
+                type: string
+              displayName:
+                type: string
+              profile:
+                nullable: true
+                properties:
+                  classification:
+                    enum:
+                    - public
+                    - internal
+                    - confidential
+                    - secret
+                    - Public
+                    - Internal
+                    - Confidential
+                    - Secret
+                    nullable: true
+                    type: string
+                  risk:
+                    enum:
+                    - low
+                    - medium
+                    - high
+                    - Low
+                    - Medium
+                    - High
+                    nullable: true
+                    type: string
+                type: object
+              requireOwnerSignOff:
+                nullable: true
+                type: boolean
+              scope:
+                enum:
+                - private
+                - internal
+                - organization
+                - public
+                - Private
+                - Internal
+                - Organization
+                - Public
+                type: string
+              sourceControl:
+                type: boolean
+              workload:
+                type: boolean
+            type: object
           status:
             properties:
               conditions:
                 items:
                   properties:
-                    type:
-                      type: string
-                    status:
-                      type: string
-                    reason:
+                    lastTransitionTime:
+                      format: date-time
                       type: string
                     message:
                       type: string
-                    lastTransitionTime:
-                      format: date-time
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
                       type: string
                   type: object
                 type: array
@@ -46,50 +123,17 @@ spec:
                 type: string
               phase:
                 enum:
+                - pending
+                - provisioning
+                - ready
+                - failed
+                - deleting
                 - Pending
                 - Provisioning
                 - Ready
                 - Failed
                 - Deleting
                 type: string
-            type: object
-          spec:
-            properties:
-              description:
-                type: string
-              sourceControl:
-                type: boolean
-              workload:
-                type: boolean
-              scope:
-                enum:
-                - Private
-                - Internal
-                - Organization
-                - Public
-                type: string
-              requireOwnerSignOff:
-                nullable: true
-                type: boolean
-              deploymentTargets:
-                items:
-                  properties:
-                    environment:
-                      type: string
-                    matchExpressions:
-                      items:
-                        properties:
-                          key:
-                            type: string
-                          operator:
-                            type: string
-                          value:
-                            type: string
-                        type: object
-                      type: array
-                  type: object
-                nullable: true
-                type: array
             type: object
         type: object
     served: true

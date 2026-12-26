@@ -2,7 +2,11 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   name: applications.product.lab.inklogic.tech
+  annotations:
+    helm.sh/resource-policy: keep
 spec:
+  conversion:
+    strategy: None
   group: product.lab.inklogic.tech
   names:
     kind: Application
@@ -17,24 +21,15 @@ spec:
         properties:
           spec:
             properties:
-              image:
-                type: string
-              profile:
-                nullable: true
-                type: string
-              ports:
+              cache:
                 items:
                   properties:
-                    name:
+                    mountPath:
                       type: string
-                    port:
-                      format: int32
-                      type: integer
-                    targetPort:
-                      format: int32
-                      type: integer
-                    appProtocol:
-                      nullable: true
+                    name:
+                      maxLength: 253
+                      minLength: 0
+                      pattern: ^$|^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
                       type: string
                   type: object
                 nullable: true
@@ -42,9 +37,12 @@ spec:
               databases:
                 items:
                   properties:
-                    name:
-                      type: string
                     mountPath:
+                      type: string
+                    name:
+                      maxLength: 253
+                      minLength: 0
+                      pattern: ^$|^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
                       type: string
                   type: object
                 nullable: true
@@ -59,20 +57,21 @@ spec:
                   type: object
                 nullable: true
                 type: array
+              exposeRoute:
+                maxLength: 253
+                minLength: 1
+                nullable: true
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                type: string
               hpa:
                 nullable: true
                 properties:
-                  minReplicas:
-                    format: int32
-                    type: integer
                   maxReplicas:
                     format: int32
                     type: integer
                   metrics:
                     items:
                       properties:
-                        type:
-                          type: string
                         resource:
                           nullable: true
                           properties:
@@ -80,53 +79,140 @@ spec:
                               type: string
                             target:
                               properties:
+                                averageUtilization:
+                                  format: int32
+                                  nullable: true
+                                  type: integer
+                                averageValue:
+                                  nullable: true
+                                  type: string
                                 type:
                                   enum:
                                   - Utilization
                                   - Value
                                   - AverageValue
                                   type: string
-                                averageUtilization:
-                                  format: int32
-                                  nullable: true
-                                  type: integer
                                 value:
-                                  nullable: true
-                                  type: string
-                                averageValue:
                                   nullable: true
                                   type: string
                               type: object
                           type: object
+                        type:
+                          type: string
                       type: object
                     nullable: true
                     type: array
+                  minReplicas:
+                    format: int32
+                    type: integer
                 type: object
+              image:
+                type: string
+              ports:
+                items:
+                  properties:
+                    appProtocol:
+                      nullable: true
+                      type: string
+                    name:
+                      type: string
+                    port:
+                      exclusiveMaximum: false
+                      exclusiveMinimum: false
+                      format: int32
+                      maximum: 65535.0
+                      minimum: 1.0
+                      type: integer
+                    targetPort:
+                      exclusiveMaximum: false
+                      exclusiveMinimum: false
+                      format: int32
+                      maximum: 65535.0
+                      minimum: 1.0
+                      type: integer
+                  required:
+                  - port
+                  - targetPort
+                  type: object
+                nullable: true
+                type: array
+              profile:
+                nullable: true
+                type: string
               resources:
                 nullable: true
                 properties:
-                  requests:
-                    nullable: true
-                    properties:
-                      memory:
-                        nullable: true
-                        type: string
-                      cpu:
-                        nullable: true
-                        type: string
-                    type: object
                   limits:
                     nullable: true
                     properties:
+                      cpu:
+                        nullable: true
+                        type: string
                       memory:
                         nullable: true
                         type: string
+                    type: object
+                  requests:
+                    nullable: true
+                    properties:
                       cpu:
+                        nullable: true
+                        type: string
+                      memory:
                         nullable: true
                         type: string
                     type: object
                 type: object
+            required:
+            - image
             type: object
+          status:
+            properties:
+              conditions:
+                items:
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      type: string
+                    message:
+                      type: string
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  type: object
+                type: array
+              lastAttemptedAt:
+                format: date-time
+                nullable: true
+                type: string
+              lastReconciledAt:
+                format: date-time
+                nullable: true
+                type: string
+              message:
+                nullable: true
+                type: string
+              phase:
+                enum:
+                - pending
+                - provisioning
+                - ready
+                - failed
+                - deleting
+                - Pending
+                - Provisioning
+                - Ready
+                - Failed
+                - Deleting
+                type: string
+            type: object
+        required:
+        - spec
         type: object
     served: true
     storage: true
+    subresources:
+      status: {}

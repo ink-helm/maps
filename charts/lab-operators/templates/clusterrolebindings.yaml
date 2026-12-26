@@ -96,3 +96,55 @@ subjects:
     name: lab
     namespace: {{ .Values.namespace }}
 {{- end }}
+
+{{- range $key := list "odoo" "kuma" "spire" "garnet" }}
+{{- $operator := index $.Values.operators $key }}
+{{- if and $operator $operator.enabled }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: lab-{{ $key }}
+  labels:
+    {{- include "lab-operators.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: lab-{{ $key }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: lab-{{ $key }}
+subjects:
+  - kind: ServiceAccount
+    name: lab-{{ $key }}
+    namespace: {{ $.Values.namespace }}
+{{- end }}
+{{- end }}
+
+{{- if .Values.ui.enabled }}
+{{- if include "lab-operators.uiSignIn" . }}
+{{- $roles := list "lab-ui" }}
+{{- if eq .Values.ui.resourceEditing.updateResources "allowed" }}
+{{- $roles = append $roles "lab-ui-resources" }}
+{{- end }}
+{{- if ne .Values.ui.secretEditing.mode "disabled" }}
+{{- $roles = append $roles "lab-ui-secrets" }}
+{{- end }}
+{{- range $role := $roles }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $role }}
+  labels:
+    {{- include "lab-operators.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: lab-ui
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $role }}
+subjects:
+  - kind: ServiceAccount
+    name: lab-ui
+    namespace: {{ $.Values.namespace }}
+{{- end }}
+{{- end }}
+{{- end }}

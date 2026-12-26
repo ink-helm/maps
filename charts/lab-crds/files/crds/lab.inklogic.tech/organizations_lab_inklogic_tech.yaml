@@ -2,7 +2,11 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   name: organizations.lab.inklogic.tech
+  annotations:
+    helm.sh/resource-policy: keep
 spec:
+  conversion:
+    strategy: None
   group: lab.inklogic.tech
   names:
     kind: Organization
@@ -15,21 +19,64 @@ spec:
     schema:
       openAPIV3Schema:
         properties:
+          spec:
+            properties:
+              deploymentTargets:
+                items:
+                  properties:
+                    environment:
+                      maxLength: 253
+                      minLength: 0
+                      pattern: ^$|^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                      type: string
+                    matchExpressions:
+                      items:
+                        properties:
+                          key:
+                            type: string
+                          operator:
+                            type: string
+                          value:
+                            type: string
+                        type: object
+                      type: array
+                  type: object
+                nullable: true
+                type: array
+              firefighterDuration:
+                format: int32
+                type: integer
+              isPrimary:
+                type: boolean
+              requireOwnerSignOff:
+                type: boolean
+              teamNames:
+                properties:
+                  auditorTeam:
+                    type: string
+                  botTeam:
+                    type: string
+                  consultantTeam:
+                    type: string
+                  internalTeam:
+                    type: string
+                type: object
+            type: object
           status:
             properties:
               conditions:
                 items:
                   properties:
-                    type:
-                      type: string
-                    status:
-                      type: string
-                    reason:
+                    lastTransitionTime:
+                      format: date-time
                       type: string
                     message:
                       type: string
-                    lastTransitionTime:
-                      format: date-time
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
                       type: string
                   type: object
                 type: array
@@ -46,52 +93,17 @@ spec:
                 type: string
               phase:
                 enum:
+                - pending
+                - provisioning
+                - ready
+                - failed
+                - deleting
                 - Pending
                 - Provisioning
                 - Ready
                 - Failed
                 - Deleting
                 type: string
-            type: object
-          spec:
-            properties:
-              teamNames:
-                properties:
-                  auditorTeam:
-                    type: string
-                  botTeam:
-                    type: string
-                  internalTeam:
-                    type: string
-                  consultantTeam:
-                    type: string
-                type: object
-              isPrimary:
-                type: boolean
-              requireOwnerSignOff:
-                type: boolean
-              firefighterDuration:
-                format: int32
-                type: integer
-              deploymentTargets:
-                items:
-                  properties:
-                    environment:
-                      type: string
-                    matchExpressions:
-                      items:
-                        properties:
-                          key:
-                            type: string
-                          operator:
-                            type: string
-                          value:
-                            type: string
-                        type: object
-                      type: array
-                  type: object
-                nullable: true
-                type: array
             type: object
         type: object
     served: true

@@ -8,6 +8,8 @@
 #     --version <published-version> \
 #     -f helm-src/lab-operators/values-compute.yaml
 
+clusterRole: compute
+
 operators:
   kubernetes:
     enabled: true
@@ -23,3 +25,13 @@ operators:
 
   lab:
     enabled: true
+
+  # New in this release, off until you turn them on.
+  kuma:
+    enabled: false   # compute; needs Kuma, Envoy Gateway and cert-manager
+
+  garnet:
+    enabled: false   # compute
+
+  spire:
+    enabled: false   # wherever a Spire resource exists

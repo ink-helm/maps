@@ -1,0 +1,77 @@
+{{- $security := .Values.repositorySecurity }}
+{{- if not (has $security.mode (list "guarded" "restricted" "unrestricted")) }}{{ fail "repositorySecurity.mode must be guarded, restricted or unrestricted" }}{{ end }}
+{{- if and (ne $security.mode "unrestricted") .Values.operators.kubernetes.enabled }}
+{{- if not (semverCompare ">=1.30-0" .Capabilities.KubeVersion.Version) }}{{ fail "repositorySecurity requires Kubernetes 1.30 or newer. repositorySecurity.mode=unrestricted lets repositories grant emergency access." }}{{ end }}
+{{- $control := eq .Values.clusterRole "control" }}
+{{- $github := printf "system:serviceaccount:%s:lab-github" .Values.namespace }}
+{{- $agent := printf "system:serviceaccount:%s:fleet-agent" $security.computeAgentNamespace }}
+{{- $writers := append $security.emergencyUsers (ternary $github $agent $control) }}
+{{- $maintainers := list (printf "system:serviceaccount:%s:lab" .Values.namespace) (printf "system:serviceaccount:%s:lab-kubernetes" .Values.namespace) "system:serviceaccount:kube-system:generic-garbage-collector" "system:kube-controller-manager" }}
+{{- if $control }}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: {name: lab-repository-bundles}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["fleet.cattle.io"]
+      apiVersions: ["*"]
+      operations: [CREATE, UPDATE]
+      resources: [bundles]
+  matchConditions:
+  - name: fleet-git-job
+    expression: request.userInfo.username.matches('^system:serviceaccount:[^:]+:git-')
+  # Fleet writes the account of the GitRepo over the one in fleet.yaml, so a repository cannot leave this rule.
+  # GitRepos that Lab does not manage, such as the one that installs Lab, are not affected.
+  - name: lab-repository
+    expression: has(object.spec.serviceAccount) && object.spec.serviceAccount.startsWith('lab-repo-')
+  validations:
+  - expression: >-
+      !has(object.spec.targets) || object.spec.targets.all(t,
+        !has(t.serviceAccount) || t.serviceAccount == object.spec.serviceAccount)
+    message: Unsafe repository Bundle
+  {{- if eq $security.mode "restricted" }}
+  - expression: >-
+      (!has(object.spec.keepResources) || !object.spec.keepResources) &&
+      (!has(object.spec.downstreamResources) || size(object.spec.downstreamResources) == 0) &&
+      (!has(object.spec.targets) || object.spec.targets.all(t,
+        (!has(t.keepResources) || !t.keepResources) &&
+        (!has(t.downstreamResources) || size(t.downstreamResources) == 0)))
+    message: Unsafe repository Bundle
+  {{- end }}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: {name: lab-repository-bundles}
+spec:
+  policyName: lab-repository-bundles
+  validationActions: [Deny]
+{{- end }}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: {name: lab-firefighters}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["lab.inklogic.tech"]
+      apiVersions: ["*"]
+      operations: [CREATE, UPDATE]
+      resources: [firefighters]
+  validations:
+  - expression: >-
+      request.userInfo.username in {{ $writers | toJson }} ||
+      (request.operation == 'UPDATE' && object.spec == oldObject.spec &&
+       request.userInfo.username in {{ $maintainers | toJson }})
+    message: Unauthorized FireFighter
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: {name: lab-firefighters}
+spec:
+  policyName: lab-firefighters
+  validationActions: [Deny]
+{{- end }}

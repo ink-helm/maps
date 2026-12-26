@@ -2,7 +2,11 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   name: environments.lab.inklogic.tech
+  annotations:
+    helm.sh/resource-policy: keep
 spec:
+  conversion:
+    strategy: None
   group: lab.inklogic.tech
   names:
     kind: Environment
@@ -15,21 +19,37 @@ spec:
     schema:
       openAPIV3Schema:
         properties:
+          spec:
+            properties:
+              previousEnvironment:
+                maxLength: 253
+                minLength: 1
+                nullable: true
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                type: string
+              type:
+                enum:
+                - preProduction
+                - production
+                - PreProduction
+                - Production
+                type: string
+            type: object
           status:
             properties:
               conditions:
                 items:
                   properties:
-                    type:
-                      type: string
-                    status:
-                      type: string
-                    reason:
+                    lastTransitionTime:
+                      format: date-time
                       type: string
                     message:
                       type: string
-                    lastTransitionTime:
-                      format: date-time
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
                       type: string
                   type: object
                 type: array
@@ -46,19 +66,16 @@ spec:
                 type: string
               phase:
                 enum:
+                - pending
+                - provisioning
+                - ready
+                - failed
+                - deleting
                 - Pending
                 - Provisioning
                 - Ready
                 - Failed
                 - Deleting
-                type: string
-            type: object
-          spec:
-            properties:
-              type:
-                enum:
-                - PreProduction
-                - Production
                 type: string
             type: object
         type: object

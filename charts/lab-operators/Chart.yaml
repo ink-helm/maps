@@ -2,13 +2,14 @@ apiVersion: v2
 name: lab-operators
 description: 'Runtime operator workloads for the Lab platform. Deploys Deployments,
   Services, ServiceAccounts, ClusterRoles, and ClusterRoleBindings for the lab-kubernetes,
-  lab-github, lab-discord, and lab-postgres operators. Requires the lab-crds chart
-  to be installed first.
+  lab-github, lab-discord, lab-postgres, lab-odoo, lab-kuma, lab-spire and lab-garnet
+  operators, the lab aggregator and the Lab UI. Requires the lab-crds chart to be
+  installed first.
 
   '
 type: application
-version: 2026.7.1503
-appVersion: "4ff6f44"
+version: 2026.12.1728
+appVersion: "41416f0"
 keywords:
 - lab
 - operators
@@ -23,5 +24,5 @@ maintainers:
 dependencies: []
 annotations:
   artifacthub.io/category: integration-delivery
-  lab.inklogic.tech/source-commit: 4ff6f4437dccd0107697ce9540866da6105291ac
-  lab.inklogic.tech/source-commit-short: 4ff6f44
+  lab.inklogic.tech/source-commit: 41416f0dfdf652e96999c85dd8b1c2790f844cf0
+  lab.inklogic.tech/source-commit-short: 41416f0

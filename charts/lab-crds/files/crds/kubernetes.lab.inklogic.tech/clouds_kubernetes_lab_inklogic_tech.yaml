@@ -2,7 +2,11 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   name: clouds.kubernetes.lab.inklogic.tech
+  annotations:
+    helm.sh/resource-policy: keep
 spec:
+  conversion:
+    strategy: None
   group: kubernetes.lab.inklogic.tech
   names:
     kind: Cloud
@@ -15,56 +19,38 @@ spec:
     schema:
       openAPIV3Schema:
         properties:
+          spec:
+            type: object
+            x-kubernetes-preserve-unknown-fields: true
           status:
             properties:
-              rancherProjectCreated:
-                type: boolean
-              namespaceCreated:
-                type: boolean
-              fleetWorkspaceCreated:
-                type: boolean
-              fleetGitReposCreated:
-                type: boolean
               bundleNamespaceMappingsCreated:
-                type: boolean
-              rancherBindingsApplied:
-                type: boolean
-              distributionBundleCreated:
                 type: boolean
               conditions:
                 items:
                   properties:
-                    type:
-                      type: string
-                    status:
-                      type: string
-                    reason:
-                      type: string
-                    message:
-                      type: string
                     lastTransitionTime:
                       format: date-time
                       type: string
+                    message:
+                      type: string
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
                   type: object
                 type: array
-              lastReconciledAt:
-                format: date-time
-                nullable: true
-                type: string
-              message:
-                nullable: true
-                type: string
-              phase:
-                enum:
-                - Pending
-                - Provisioning
-                - Ready
-                - Failed
-                - Deleting
-                type: string
+              distributionBundleCreated:
+                type: boolean
               failureCount:
                 format: int32
                 type: integer
+              fleetGitReposCreated:
+                type: boolean
+              fleetWorkspaceCreated:
+                type: boolean
               lastAttemptedAt:
                 format: date-time
                 nullable: true
@@ -72,10 +58,33 @@ spec:
               lastCleanupMessage:
                 nullable: true
                 type: string
+              lastReconciledAt:
+                format: date-time
+                nullable: true
+                type: string
+              message:
+                nullable: true
+                type: string
+              namespaceCreated:
+                type: boolean
+              phase:
+                enum:
+                - pending
+                - provisioning
+                - ready
+                - failed
+                - deleting
+                - Pending
+                - Provisioning
+                - Ready
+                - Failed
+                - Deleting
+                type: string
+              rancherBindingsApplied:
+                type: boolean
+              rancherProjectCreated:
+                type: boolean
             type: object
-          spec:
-            type: object
-            x-kubernetes-preserve-unknown-fields: true
         type: object
     served: true
     storage: true

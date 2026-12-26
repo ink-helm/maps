@@ -16,7 +16,10 @@ This Job runs as a pre-upgrade hook to annotate all Lab CRDs with the correct
 ownership metadata before Helm's template rendering phase. After adoption Helm
 can diff, patch, and track them normally.
 
-On a clean first install this hook is a no-op (the CRDs do not exist yet).
+It also marks every existing Lab CRD with helm.sh/resource-policy: keep. Helm reads that from the live object, so
+this is what protects a CRD that the new chart no longer contains, in the same upgrade that drops it.
+
+On a clean first install this hook does not run (pre-upgrade only).
 */ -}}
 apiVersion: v1
 kind: ServiceAccount
@@ -87,7 +90,7 @@ spec:
       serviceAccountName: {{ .Release.Name }}-crd-adopter
       containers:
         - name: adopt
-          image: bitnami/kubectl:latest
+          image: {{ .Values.adoptHook.image | quote }}
           command:
             - /bin/sh
             - -c
@@ -96,43 +99,39 @@ spec:
               RELEASE="{{ .Release.Name }}"
               NAMESPACE="{{ .Release.Namespace }}"
 
-              # Lab CRD groups to adopt
-              GROUPS="
-                lab.inklogic.tech
-                kubernetes.lab.inklogic.tech
-                github.lab.inklogic.tech
-                discord.lab.inklogic.tech
-                postgres.lab.inklogic.tech
-                s3.lab.inklogic.tech
-                product.lab.inklogic.tech
-              "
+              # Every group Lab owns: lab.inklogic.tech, any <tech>.lab.inklogic.tech, and api.inklogic.tech. A pattern,
+              # not a list, so a group that is dropped later is still protected. Other *.inklogic.tech products are not Lab's.
+              OWNED='\.(([a-z0-9-]+\.)?lab|api)\.inklogic\.tech$'
 
               adopted=0
               skipped=0
 
-              for group in $GROUPS; do
-                crds=$(kubectl get crd -o name 2>/dev/null | grep "\.${group}$" || true)
-                for crd in $crds; do
-                  # Check if already managed by Helm (skip if already adopted)
-                  managed=$(kubectl get "$crd" \
-                    -o jsonpath='{.metadata.labels.app\.kubernetes\.io/managed-by}' 2>/dev/null || true)
-                  if [ "$managed" = "Helm" ]; then
-                    echo "Already managed by Helm: $crd — skipping"
-                    skipped=$((skipped + 1))
-                    continue
-                  fi
+              # A failed list must fail the upgrade: an unmarked CRD that the new chart drops would be deleted.
+              all=$(kubectl get customresourcedefinitions.apiextensions.k8s.io -o name)
 
-                  echo "Adopting $crd into release ${RELEASE}..."
-                  kubectl annotate "$crd" \
-                    "meta.helm.sh/release-name=${RELEASE}" \
-                    "meta.helm.sh/release-namespace=${NAMESPACE}" \
-                    --overwrite
-                  kubectl label "$crd" \
-                    "app.kubernetes.io/managed-by=Helm" \
-                    --overwrite
-                  adopted=$((adopted + 1))
-                  echo "Adopted: $crd"
-                done
+              crds=$(echo "$all" | grep -E "$OWNED" || true)
+              for crd in $crds; do
+                kubectl annotate "$crd" helm.sh/resource-policy=keep --overwrite
+
+                # Check if already managed by Helm (skip if already adopted)
+                managed=$(kubectl get "$crd" \
+                  -o jsonpath='{.metadata.labels.app\.kubernetes\.io/managed-by}' 2>/dev/null || true)
+                if [ "$managed" = "Helm" ]; then
+                  echo "Already managed by Helm: $crd — skipping"
+                  skipped=$((skipped + 1))
+                  continue
+                fi
+
+                echo "Adopting $crd into release ${RELEASE}..."
+                kubectl annotate "$crd" \
+                  "meta.helm.sh/release-name=${RELEASE}" \
+                  "meta.helm.sh/release-namespace=${NAMESPACE}" \
+                  --overwrite
+                kubectl label "$crd" \
+                  "app.kubernetes.io/managed-by=Helm" \
+                  --overwrite
+                adopted=$((adopted + 1))
+                echo "Adopted: $crd"
               done
 
               echo "Done. Adopted=${adopted} Skipped=${skipped}"

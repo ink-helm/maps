@@ -5,8 +5,11 @@
 # helm upgrade can reconcile schema changes for already-installed CRDs.
 #
 # No values are required for CRD installation.
-# This file exists to satisfy Helm chart conventions and future extensibility.
 
 # -- Chart metadata (informational only)
 chart:
   description: "Lab CRDs chart — all API groups"
+
+# -- The pre-upgrade hook that adopts Lab CRDs and marks them to be kept. The image needs sh, grep and kubectl.
+adoptHook:
+  image: docker.io/alpine/kubectl:1.34.2
