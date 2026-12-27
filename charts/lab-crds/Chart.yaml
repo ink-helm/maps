@@ -6,8 +6,8 @@ description: 'Custom Resource Definitions (CRDs) for the Lab operator platform. 
 
   '
 type: application
-version: 2026.12.1840
-appVersion: "fe9c080"
+version: 2026.12.1860
+appVersion: "2dbd51e"
 keywords:
 - lab
 - operators
@@ -21,5 +21,5 @@ maintainers:
   url: https://github.com/ink-logic
 annotations:
   artifacthub.io/category: integration-delivery
-  lab.inklogic.tech/source-commit: fe9c080578fbc9be90195eaf9cfd311a632accc8
-  lab.inklogic.tech/source-commit-short: fe9c080
+  lab.inklogic.tech/source-commit: 2dbd51e1bf61b7b7fb5b78f827a581d833607db8
+  lab.inklogic.tech/source-commit-short: 2dbd51e
