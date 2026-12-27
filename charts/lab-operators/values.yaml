@@ -449,8 +449,10 @@ ui:
   env: []
 
 # What the Git repositories that Lab manages may deploy with Fleet. Needs Kubernetes 1.30. See docs/deploy.md.
-#   guarded     everything they can deploy today, except FireFighters
-#   restricted  only what a team, product, org or cloud repository needs. Migrate existing Helm releases first.
+# Lab names a service account in every GitRepo, and this chooses which:
+#   restricted  its own, with RBAC for what a team, product, org or cloud repository needs. Use this for a new
+#               installation. An existing one has to move its Helm releases first.
+#   guarded     one shared cluster administrator that is only refused FireFighters
 #   unrestricted  no limits: a repository can grant emergency access
 repositorySecurity:
   mode: guarded

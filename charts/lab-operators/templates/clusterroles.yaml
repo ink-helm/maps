@@ -694,7 +694,7 @@ rules:
 
   # Generated Kuma resources (KumaReconciler apply and prune)
   - apiGroups: ["kuma.io"]
-    resources: ["meshes", "meshidentities", "meshpassthroughs", "meshtrafficpermissions", "meshexternalservices"]
+    resources: ["meshes", "meshidentities", "meshpassthroughs", "meshtimeouts", "meshproxypatches", "meshtrafficpermissions", "meshexternalservices"]
     verbs: ["list", "create", "update", "delete"]
 
   # Generated Gateway API resources (KumaReconciler)
