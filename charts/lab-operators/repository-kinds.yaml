@@ -25,6 +25,9 @@ discord.lab.inklogic.tech:
   memberdiscordshadows: []
   organizationdiscordshadows: []
   teamdiscordshadows: []
+edge.lab.inklogic.tech:
+  domains: [org]
+  edges: [org]
 github.lab.inklogic.tech:
   githubs: [org]
   githubshadows: []

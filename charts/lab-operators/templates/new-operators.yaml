@@ -1,17 +1,24 @@
 {{/*
-new-operators.yaml — ServiceAccount, Deployment and Service for lab-odoo, lab-kuma, lab-spire and lab-garnet.
+new-operators.yaml — ServiceAccount, Deployment and Service for lab-odoo, lab-kuma, lab-spire, lab-garnet and lab-edge.
 
 operators.<name>.config is mounted as appsettings.Production.json, so that lists and keys such as
 "*.example.test" work. A variable in operators.<name>.env still overrides it.
 
-All four are disabled by default. Each runs as a single replica with the Recreate strategy: none uses leader
+All five are disabled by default. Each runs as a single replica with the Recreate strategy: none uses leader
 election, and two copies must not reconcile (or rotate passwords, or report an inventory) at the same time.
 */}}
-{{- $sections := dict "kuma" "Kuma" "spire" "Spire" "garnet" "Garnet" }}
-{{- range $key := list "odoo" "kuma" "spire" "garnet" }}
+{{- if and .Values.operators.edge.enabled (ne .Values.repositorySecurity.mode "restricted") }}
+{{- fail "Lab.Edge requires repositorySecurity.mode=restricted so team repositories cannot write Edge or Domain. See docs/deploy.md." }}
+{{- end }}
+{{- $sections := dict "kuma" "Kuma" "spire" "Spire" "garnet" "Garnet" "edge" "Edge" }}
+{{- range $key := list "odoo" "kuma" "spire" "garnet" "edge" }}
 {{- $operator := index $.Values.operators $key }}
 {{- if and $operator $operator.enabled }}
 {{- $name := printf "lab-%s" $key }}
+{{- $hosts := and (eq $key "kuma") $operator.hostsFromConfigMap }}
+{{- if and $hosts (ne $.Values.namespace "lab-system") }}
+{{- fail "operators.kuma.hostsFromConfigMap needs namespace lab-system: Lab.Edge writes and reads the ConfigMaps there" }}
+{{- end }}
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -80,6 +87,10 @@ spec:
               protocol: TCP
           env:
             {{- toYaml $operator.env | nindent 12 }}
+            {{- if $hosts }}
+            - name: Kuma__HostsFile
+              value: /etc/lab-kuma-hosts/hosts.json
+            {{- end }}
           livenessProbe:
             {{- include "lab-operators.livenessProbe" $ | nindent 12 }}
           readinessProbe:
@@ -97,6 +108,12 @@ spec:
               subPath: appsettings.Production.json
               readOnly: true
             {{- end }}
+            {{- if $hosts }}
+            # The whole directory: a subPath mount never sees a new list.
+            - name: hosts
+              mountPath: /etc/lab-kuma-hosts
+              readOnly: true
+            {{- end }}
       volumes:
         - name: tmp
           emptyDir: {}
@@ -104,6 +121,12 @@ spec:
         - name: config
           configMap:
             name: {{ $name }}
+        {{- end }}
+        {{- if $hosts }}
+        - name: hosts
+          configMap:
+            name: lab-kuma-hosts
+            optional: true
         {{- end }}
       terminationGracePeriodSeconds: 30
 ---

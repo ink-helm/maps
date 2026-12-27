@@ -1,0 +1,375 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: edges.edge.lab.inklogic.tech
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  conversion:
+    strategy: None
+  group: edge.lab.inklogic.tech
+  names:
+    kind: Edge
+    listKind: EdgeList
+    plural: edges
+    singular: edge
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          spec:
+            properties:
+              addresses:
+                properties:
+                  inside:
+                    maxLength: 45
+                    minLength: 2
+                    nullable: true
+                    type: string
+                  public:
+                    maxLength: 45
+                    minLength: 2
+                    type: string
+                  tcp:
+                    maxLength: 45
+                    minLength: 2
+                    nullable: true
+                    type: string
+                required:
+                - public
+                type: object
+              cluster:
+                maxLength: 253
+                minLength: 1
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                type: string
+              fleetNamespace:
+                maxLength: 63
+                minLength: 1
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                type: string
+              issuer:
+                maxLength: 253
+                minLength: 1
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                type: string
+              limits:
+                properties:
+                  maxConcurrentConnections:
+                    exclusiveMaximum: false
+                    exclusiveMinimum: false
+                    format: int32
+                    maximum: 1000000.0
+                    minimum: 1.0
+                    type: integer
+                  requestsPerMinutePerClient:
+                    exclusiveMaximum: false
+                    exclusiveMinimum: false
+                    format: int32
+                    maximum: 10000000.0
+                    minimum: 1.0
+                    type: integer
+                  requestsPerMinutePerHost:
+                    exclusiveMaximum: false
+                    exclusiveMinimum: false
+                    format: int32
+                    maximum: 100000000.0
+                    minimum: 1.0
+                    type: integer
+                type: object
+              origin:
+                maxLength: 253
+                minLength: 1
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                type: string
+              readerRef:
+                maxLength: 253
+                minLength: 1
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                type: string
+              tcp:
+                items:
+                  properties:
+                    name:
+                      maxLength: 40
+                      minLength: 1
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                    port:
+                      exclusiveMaximum: false
+                      exclusiveMinimum: false
+                      format: int32
+                      maximum: 65535.0
+                      minimum: 1.0
+                      type: integer
+                    proxyProtocol:
+                      type: boolean
+                    upstream:
+                      maxLength: 40
+                      minLength: 1
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                    upstreamPort:
+                      exclusiveMaximum: false
+                      exclusiveMinimum: false
+                      format: int32
+                      maximum: 65535.0
+                      minimum: 1.0
+                      type: integer
+                  required:
+                  - name
+                  - port
+                  - upstream
+                  - upstreamPort
+                  type: object
+                maxItems: 16
+                minItems: 0
+                nullable: true
+                type: array
+              upstreams:
+                items:
+                  properties:
+                    address:
+                      maxLength: 253
+                      minLength: 1
+                      type: string
+                    cluster:
+                      maxLength: 253
+                      minLength: 1
+                      nullable: true
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                      type: string
+                    mesh:
+                      maxLength: 253
+                      minLength: 1
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                      type: string
+                    name:
+                      maxLength: 40
+                      minLength: 1
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                    port:
+                      exclusiveMaximum: false
+                      exclusiveMinimum: false
+                      format: int32
+                      maximum: 65535.0
+                      minimum: 1.0
+                      type: integer
+                    proxyProtocol:
+                      type: boolean
+                    readerRef:
+                      maxLength: 253
+                      minLength: 1
+                      nullable: true
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                      type: string
+                    routes:
+                      enum:
+                      - exposeRoute
+                      - none
+                      - ExposeRoute
+                      - None
+                      type: string
+                    transport:
+                      enum:
+                      - mtls
+                      - passthrough
+                      - Mtls
+                      - Passthrough
+                      type: string
+                  required:
+                  - address
+                  - name
+                  type: object
+                maxItems: 32
+                minItems: 1
+                type: array
+            required:
+            - addresses
+            - cluster
+            - origin
+            - readerRef
+            - upstreams
+            type: object
+          status:
+            properties:
+              bundles:
+                items:
+                  properties:
+                    deployed:
+                      type: boolean
+                    name:
+                      type: string
+                    revision:
+                      type: string
+                  type: object
+                type: array
+              conditions:
+                items:
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      type: string
+                    message:
+                      type: string
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  type: object
+                type: array
+              hosts:
+                items:
+                  properties:
+                    message:
+                      type: string
+                    name:
+                      type: string
+                    public:
+                      type: boolean
+                    reason:
+                      type: string
+                    routes:
+                      items:
+                        type: string
+                      type: array
+                    served:
+                      nullable: true
+                      properties:
+                        destination:
+                          type: string
+                        domain:
+                          type: string
+                        insideAddress:
+                          nullable: true
+                          type: string
+                        namespaces:
+                          items:
+                            type: string
+                          type: array
+                        pattern:
+                          type: string
+                        public:
+                          type: boolean
+                        publicAddress:
+                          nullable: true
+                          type: string
+                        upstream:
+                          type: string
+                      type: object
+                    state:
+                      enum:
+                      - pending
+                      - live
+                      - withdrawing
+                      - refused
+                      - conflict
+                      - unknown
+                      - Pending
+                      - Live
+                      - Withdrawing
+                      - Refused
+                      - Conflict
+                      - Unknown
+                      type: string
+                    upstream:
+                      nullable: true
+                      type: string
+                  type: object
+                type: array
+              observedGeneration:
+                format: int64
+                nullable: true
+                type: integer
+              transitions:
+                items:
+                  properties:
+                    allowListRevision:
+                      nullable: true
+                      type: string
+                    bundleRevision:
+                      nullable: true
+                      type: string
+                    from:
+                      nullable: true
+                      properties:
+                        destination:
+                          type: string
+                        domain:
+                          type: string
+                        insideAddress:
+                          nullable: true
+                          type: string
+                        namespaces:
+                          items:
+                            type: string
+                          type: array
+                        pattern:
+                          type: string
+                        public:
+                          type: boolean
+                        publicAddress:
+                          nullable: true
+                          type: string
+                        upstream:
+                          type: string
+                      type: object
+                    host:
+                      type: string
+                    phase:
+                      enum:
+                      - withdrawing
+                      - withdrawn
+                      - granting
+                      - publishing
+                      - Withdrawing
+                      - Withdrawn
+                      - Granting
+                      - Publishing
+                      type: string
+                    startedAt:
+                      format: date-time
+                      type: string
+                    to:
+                      nullable: true
+                      properties:
+                        destination:
+                          type: string
+                        domain:
+                          type: string
+                        insideAddress:
+                          nullable: true
+                          type: string
+                        namespaces:
+                          items:
+                            type: string
+                          type: array
+                        pattern:
+                          type: string
+                        public:
+                          type: boolean
+                        publicAddress:
+                          nullable: true
+                          type: string
+                        upstream:
+                          type: string
+                      type: object
+                    withdrawnAt:
+                      format: date-time
+                      nullable: true
+                      type: string
+                  type: object
+                type: array
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

@@ -2,7 +2,12 @@
 # Layer it over values-control.yaml or values-compute.yaml. Do not deploy with it.
 # Lets this file render on its own. Over values-compute.yaml it would override compute.
 clusterRole: control
+repositorySecurity:
+  mode: restricted
 operators:
+  edge:
+    enabled: true
+    readerSecretNames: [edge-reader-test]
   kubernetes:
     enabled: true
   lab:
@@ -17,6 +22,7 @@ operators:
     enabled: true
   kuma:
     enabled: true
+    hostsFromConfigMap: true
   spire:
     enabled: true
   garnet:

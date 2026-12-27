@@ -706,6 +706,29 @@ rules:
   - apiGroups: ["cert-manager.io"]
     resources: ["certificates"]
     verbs: ["list", "create", "update", "delete"]
+{{- if .Values.operators.kuma.hostsFromConfigMap }}
+---
+# Role for lab-kuma in its own namespace: the acknowledgement of the host list, and no other ConfigMap
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: lab-kuma
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "lab-operators.labels" . | nindent 4 }}
+    app.kubernetes.io/name: lab-kuma
+rules:
+  # Read and rewrite the acknowledgement (HostsAcknowledgement.ReadAsync and WriteAsync)
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["lab-kuma-hosts-applied"]
+    verbs: ["get", "update"]
+
+  # First acknowledgement (HostsAcknowledgement.WriteAsync). Kubernetes cannot limit create to a name.
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["create"]
+{{- end }}
 {{- end }}
 
 {{- if .Values.operators.spire.enabled }}
@@ -883,6 +906,11 @@ rules:
     verbs: ["get", "list"]
 
   # Show resources (ResourceApi list and get)
+  - apiGroups: ["edge.lab.inklogic.tech"]
+    resources: ["domains", "edges"]
+    verbs: ["get", "list"]
+
+  # Show resources (ResourceApi list and get)
   - apiGroups: ["github.lab.inklogic.tech"]
     resources: ["githubs"]
     verbs: ["get", "list"]
@@ -947,6 +975,11 @@ rules:
   # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
   - apiGroups: ["discord.lab.inklogic.tech"]
     resources: ["discords"]
+    verbs: ["create", "update", "delete"]
+
+  # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
+  - apiGroups: ["edge.lab.inklogic.tech"]
+    resources: ["domains", "edges"]
     verbs: ["create", "update", "delete"]
 
   # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out

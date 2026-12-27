@@ -1,0 +1,35 @@
+{{- if .Values.operators.edge.enabled }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: lab-edge
+  labels:
+    {{- include "lab-operators.labels" . | nindent 4 }}
+    app.kubernetes.io/name: lab-edge
+rules:
+  - apiGroups: ["edge.lab.inklogic.tech"]
+    resources: ["edges", "domains"]
+    verbs: ["get", "list", "watch", "patch"]
+  - apiGroups: ["edge.lab.inklogic.tech"]
+    resources: ["edges/status", "domains/status"]
+    verbs: ["update"]
+  - apiGroups: ["fleet.cattle.io"]
+    resources: ["clusters", "bundledeployments"]
+    verbs: ["list"]
+  - apiGroups: ["fleet.cattle.io"]
+    resources: ["bundles"]
+    verbs: ["list", "create", "update", "delete"]
+  - apiGroups: ["externaldns.k8s.io"]
+    resources: ["dnsendpoints"]
+    verbs: ["list", "create", "update", "delete"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create"]
+  {{- with .Values.operators.edge.readerSecretNames }}
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: {{ toJson . }}
+    verbs: ["get"]
+  {{- end }}
+{{- end }}

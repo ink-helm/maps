@@ -241,6 +241,9 @@ operators:
         value: "Information"
       - name: Logging__LogLevel__KubeOps
         value: "Information"
+    # true: take the host list from ConfigMap lab-kuma-hosts, key hosts.json, which Lab.Edge ships to this cluster. It
+    # replaces config.Hosts, refuses every host that is not on it, and until it arrives lab-kuma changes nothing.
+    hostsFromConfigMap: false
     # The "Kuma" settings section. See reference/docs/lab-kuma.md. If you change GatewayNamespace, set
     # operators.kubernetes.networkPolicy.GatewayNamespace and MeshGateway to match.
     config:
@@ -254,6 +257,10 @@ operators:
       PrivilegedPortOffset: 10000
       SelfSignedIssuer: self-signed
       LetsEncryptIssuer: letsencrypt
+      # Lifetime of issued certificates in whole hours; renewal starts when a third is left. Unset: cert-manager's own.
+      # CertificateDuration: 720h
+      # true: refuse HTTP routes without TLS, and open no plain HTTP listener. For a cluster behind an edge.
+      # RequireTls: true
       # Host name or single-label wildcard to the namespaces that may claim it (a name or a list).
       #   "*.example.test": acme--platform
       #   api.example.test: [acme--orders, acme--billing]
@@ -290,6 +297,35 @@ operators:
     # API address the token is sent to.
     # Secret names the operator may read. Empty allows any Secret a Spire resource names.
     credentialSecretNames: []
+
+  # Control only. Enable repositorySecurity.mode=restricted first. See docs/deploy.md.
+  edge:
+    enabled: false
+    image: ghcr.io/ink-logic/lab-edge
+    tag: latest
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 300m
+        memory: 256Mi
+    env:
+      - name: DOTNET_ENVIRONMENT
+        value: "Production"
+      - name: ASPNETCORE_URLS
+        value: "http://+:8080"
+      - name: Logging__LogLevel__Default
+        value: "Information"
+      - name: Logging__LogLevel__KubeOps
+        value: "Information"
+    # Empty grants no Secret access. Add the readerRef names used in Edge resources.
+    readerSecretNames: []
+    config:
+      ResyncInterval: "00:00:30"
+      ReaderTimeout: "00:00:15"
+      ProbeTimeout: "00:00:05"
+      Drain: "00:05:00"
 
   # lab-garnet runs on COMPUTE clusters only.
   garnet:
