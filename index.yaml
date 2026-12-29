@@ -558,6 +558,33 @@ entries:
   lab-crds:
   - annotations:
       artifacthub.io/category: integration-delivery
+      lab.inklogic.tech/source-commit: a2a8dc88d63272df2e9b4af9e3e5599a1b98c90c
+      lab.inklogic.tech/source-commit-short: a2a8dc8
+    apiVersion: v2
+    appVersion: a2a8dc8
+    created: "2026-12-29T12:33:37.373964023Z"
+    description: 'Custom Resource Definitions (CRDs) for the Lab operator platform.
+      Contains all shared and operator-owned CRDs across all API groups. This chart
+      must be installed before lab-operators on every cluster. '
+    digest: f5201616e3d1effa006ab913de5051c9c08746191e055472c828e9550a97246f
+    home: https://github.com/ink-logic/lab
+    keywords:
+    - lab
+    - operators
+    - crds
+    - inklogic
+    maintainers:
+    - name: ink-logic
+      url: https://github.com/ink-logic
+    name: lab-crds
+    sources:
+    - https://github.com/ink-logic/lab
+    type: application
+    urls:
+    - https://github.com/ink-helm/maps/releases/download/lab-crds-2026.12.2096/lab-crds-2026.12.2096.tgz
+    version: 2026.12.2096
+  - annotations:
+      artifacthub.io/category: integration-delivery
       lab.inklogic.tech/source-commit: 1d5ea133d1d96af403c8bdf68f338d3d838460bb
       lab.inklogic.tech/source-commit-short: 1d5ea13
     apiVersion: v2
@@ -2552,6 +2579,35 @@ entries:
     - https://github.com/ink-helm/maps/releases/download/lab-crds-0.1.0-main.20260419220424.1ad30a3/lab-crds-0.1.0-main.20260419220424.1ad30a3.tgz
     version: 0.1.0-main.20260419220424.1ad30a3
   lab-operators:
+  - annotations:
+      artifacthub.io/category: integration-delivery
+      lab.inklogic.tech/source-commit: a2a8dc88d63272df2e9b4af9e3e5599a1b98c90c
+      lab.inklogic.tech/source-commit-short: a2a8dc8
+    apiVersion: v2
+    appVersion: a2a8dc8
+    created: "2026-12-29T12:33:37.590613773Z"
+    description: 'Runtime operator workloads for the Lab platform. Deploys Deployments,
+      Services, ServiceAccounts, ClusterRoles, and ClusterRoleBindings for the lab-kubernetes,
+      lab-github, lab-discord, lab-postgres, lab-odoo, lab-kuma, lab-spire and lab-garnet
+      operators, the lab aggregator and the Lab UI. Requires the lab-crds chart to
+      be installed first. '
+    digest: e61f60d119c8c74b89222942968990d846773f510c6cb365a68116987845041e
+    home: https://github.com/ink-logic/lab
+    keywords:
+    - lab
+    - operators
+    - kubernetes
+    - inklogic
+    maintainers:
+    - name: ink-logic
+      url: https://github.com/ink-logic
+    name: lab-operators
+    sources:
+    - https://github.com/ink-logic/lab
+    type: application
+    urls:
+    - https://github.com/ink-helm/maps/releases/download/lab-operators-2026.12.2096/lab-operators-2026.12.2096.tgz
+    version: 2026.12.2096
   - annotations:
       artifacthub.io/category: integration-delivery
       lab.inklogic.tech/source-commit: 1d5ea133d1d96af403c8bdf68f338d3d838460bb
@@ -4630,4 +4686,4 @@ entries:
     urls:
     - https://github.com/ink-helm/maps/releases/download/lab-operators-0.1.0-main.20260419220424.1ad30a3/lab-operators-0.1.0-main.20260419220424.1ad30a3.tgz
     version: 0.1.0-main.20260419220424.1ad30a3
-generated: "2026-12-27T21:05:49.480853414Z"
+generated: "2026-12-29T12:33:37.591224721Z"
