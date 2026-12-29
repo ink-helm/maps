@@ -1,5 +1,62 @@
 apiVersion: v1
 entries:
+  ash-crds:
+  - annotations:
+      artifacthub.io/category: integration-delivery
+      ash.inklogic.tech/source-commit: a5896369ce9fdaee44c68ab098f93e8359765143
+      ash.inklogic.tech/source-commit-short: a589636
+    apiVersion: v2
+    appVersion: a589636
+    created: "2026-12-29T21:27:54.737065861Z"
+    description: 'Custom Resource Definitions (CRDs) for the Ash operator. Contains
+      all CRDs for the ash.inklogic.tech API group. This chart must be installed before
+      ash-operator on every cluster. '
+    digest: 9f812bb57f96a2b84b0c69f76a3a330d96dae81df7b2185f20a251e486728f83
+    home: https://github.com/ink-logic/bob
+    keywords:
+    - ash
+    - operator
+    - crds
+    - inklogic
+    maintainers:
+    - name: ink-logic
+      url: https://github.com/ink-logic
+    name: ash-crds
+    sources:
+    - https://github.com/ink-logic/bob
+    type: application
+    urls:
+    - https://github.com/ink-helm/maps/releases/download/ash-crds-2026.12.632/ash-crds-2026.12.632.tgz
+    version: 2026.12.632
+  ash-operator:
+  - annotations:
+      artifacthub.io/category: integration-delivery
+      ash.inklogic.tech/source-commit: a5896369ce9fdaee44c68ab098f93e8359765143
+      ash.inklogic.tech/source-commit-short: a589636
+    apiVersion: v2
+    appVersion: a589636
+    created: "2026-12-29T21:27:54.963881573Z"
+    description: 'Runtime operator workload for the Ash platform. Deploys the Deployment,
+      Service (dashboard and GitHub webhook on port 8080), ServiceAccount, ClusterRole,
+      ClusterRoleBinding and an optional Ingress (disabled by default) for the ash-operator.
+      Requires the ash-crds chart to be installed first. '
+    digest: 7c1ecae5d9694ca004ae7c0165cd46d9d1a1531b617bafeb327db8a7895edb02
+    home: https://github.com/ink-logic/bob
+    keywords:
+    - ash
+    - operator
+    - kubernetes
+    - inklogic
+    maintainers:
+    - name: ink-logic
+      url: https://github.com/ink-logic
+    name: ash-operator
+    sources:
+    - https://github.com/ink-logic/bob
+    type: application
+    urls:
+    - https://github.com/ink-helm/maps/releases/download/ash-operator-2026.12.632/ash-operator-2026.12.632.tgz
+    version: 2026.12.632
   bob-crds:
   - annotations:
       artifacthub.io/category: integration-delivery
@@ -4910,4 +4967,4 @@ entries:
     urls:
     - https://github.com/ink-helm/maps/releases/download/lab-operators-0.1.0-main.20260419220424.1ad30a3/lab-operators-0.1.0-main.20260419220424.1ad30a3.tgz
     version: 0.1.0-main.20260419220424.1ad30a3
-generated: "2026-12-29T15:28:22.942926413Z"
+generated: "2026-12-29T21:27:54.96409225Z"
