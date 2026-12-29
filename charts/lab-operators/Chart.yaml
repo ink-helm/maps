@@ -8,8 +8,8 @@ description: 'Runtime operator workloads for the Lab platform. Deploys Deploymen
 
   '
 type: application
-version: 2026.12.2178
-appVersion: "1a4bb6c"
+version: 2026.12.2216
+appVersion: "ff85097"
 keywords:
 - lab
 - operators
@@ -24,5 +24,5 @@ maintainers:
 dependencies: []
 annotations:
   artifacthub.io/category: integration-delivery
-  lab.inklogic.tech/source-commit: 1a4bb6c6a9eecb1be318ee95e119d9e6ad4affcc
-  lab.inklogic.tech/source-commit-short: 1a4bb6c
+  lab.inklogic.tech/source-commit: ff850978332694ba513b0d811ebccd1b3205cfcf
+  lab.inklogic.tech/source-commit-short: ff85097

@@ -45,6 +45,21 @@ spec:
                 - Required
                 - RequiredSecure
                 type: string
+              teamProjects:
+                nullable: true
+                properties:
+                  enabled:
+                    type: boolean
+                  namePattern:
+                    type: string
+                  templateNumber:
+                    format: int32
+                    nullable: true
+                    type: integer
+                  templateTitle:
+                    nullable: true
+                    type: string
+                type: object
               webhook:
                 nullable: true
                 properties:
