@@ -307,6 +307,7 @@ rules:
     resources: ["githubshadows/status"]
     verbs: ["update"]
 
+  # TeamProjectService also lists shadows to check ownership before renaming a project.
   # Shared Shadow CRD — shadow lifecycle; watch and update attach the Shadow finalizers (*ShadowControllers), lifecycle (GenericShadowService)
   - apiGroups: ["lab.inklogic.tech"]
     resources: ["shadows"]
