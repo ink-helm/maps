@@ -1,0 +1,16 @@
+{{- /*
+Default ToolConfigs (design §19.3). The files hold Handlebars templates, so they are read
+with .Files.Get and never run through Helm's own template engine.
+*/}}
+{{- if .Values.toolConfigs.install }}
+{{- $ns := .Values.toolConfigs.namespace | default .Values.env.ashOperatorGlobalAgentNamespace }}
+{{- range $type := .Values.toolConfigs.types }}
+{{- $file := printf "files/toolconfigs/%s.yaml" $type }}
+{{- $content := $.Files.Get $file }}
+{{- if not $content }}
+{{- fail (printf "toolConfigs.types: no default ToolConfig for %q (files/toolconfigs/)" $type) }}
+{{- end }}
+---
+{{ $content | replace "__NAMESPACE__" $ns }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,247 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- if not .Values.networkPolicy.namespaces }}
+{{- fail "networkPolicy.namespaces must list the agent namespaces when networkPolicy.enabled is true" }}
+{{- end }}
+{{- range .Values.networkPolicy.namespaces }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "ash-operator.fullname" $ }}-runner
+  namespace: {{ . }}
+  labels:
+    app.kubernetes.io/name: {{ include "ash-operator.name" $ }}
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+spec:
+  # Agent, login and quota pods all carry the harness label.
+  podSelector:
+    matchExpressions:
+      - key: ash.inklogic.tech/harness
+        operator: Exists
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $.Release.Namespace }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "ash-operator.name" $ }}
+              app.kubernetes.io/instance: {{ $.Release.Name }}
+      ports:
+        - protocol: TCP
+          port: 7070
+---
+# Only session pods carry the client label. Each instance's egress policy
+# restricts it to the matching session and the configured scrape ports.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "ash-operator.fullname" $ }}-scrape
+  namespace: {{ . }}
+  labels:
+    app.kubernetes.io/name: {{ include "ash-operator.name" $ }}
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: ash.inklogic.tech/service-client, operator: Exists }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: ash.inklogic.tech/service-instance, operator: Exists }
+      ports:
+        - { protocol: TCP, port: 1, endPort: 7069 }
+        - { protocol: TCP, port: 7072, endPort: 65535 }
+{{- if $.Values.sessions.adhoc.enabled }}
+---
+# The pod of an ad-hoc user session: the operator may call it, on the runner port and
+# the GitHub helper port, and nobody else may. It reaches DNS, Boxes when that is
+# enabled, its own session services and port 443 outside the cluster.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "ash-operator.fullname" $ }}-adhoc
+  namespace: {{ . }}
+  labels:
+    app.kubernetes.io/name: {{ include "ash-operator.name" $ }}
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+spec:
+  podSelector:
+    matchLabels:
+      ash.inklogic.tech/session-kind: adhoc
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $.Release.Namespace }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "ash-operator.name" $ }}
+              app.kubernetes.io/instance: {{ $.Release.Name }}
+      ports:
+        - protocol: TCP
+          port: 7070
+        - protocol: TCP
+          port: 7071
+  egress:
+    # Each destination policy also requires its own session-specific client label.
+    - to:
+        - podSelector:
+            matchExpressions:
+              - { key: ash.inklogic.tech/service-instance, operator: Exists }
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+{{- $adhocBoxes := $.Values.networkPolicy.boxes.namespace | default $.Values.boxes.manage.namespace }}
+{{- if and $.Values.boxes.enabled $adhocBoxes }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $adhocBoxes }}
+          podSelector:
+{{- if $.Values.networkPolicy.boxes.podSelector }}
+            matchLabels:
+{{- toYaml $.Values.networkPolicy.boxes.podSelector | nindent 14 }}
+{{- else }} {}
+{{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ $.Values.networkPolicy.boxes.port }}
+{{- end }}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+{{- with concat $.Values.networkPolicy.clusterCidrs $.Values.networkPolicy.adhoc.blockedCidrs }}
+            except:
+{{- toYaml . | nindent 14 }}
+{{- end }}
+      ports:
+        - protocol: TCP
+          port: 443
+{{- with $.Values.networkPolicy.adhoc.extraEgress }}
+{{- toYaml . | nindent 4 }}
+{{- end }}
+{{- end }}
+{{- if and $.Values.boxes.enabled $.Values.networkPolicy.childEgress }}
+{{- $boxesNamespace := $.Values.networkPolicy.boxes.namespace | default $.Values.boxes.manage.namespace }}
+{{- if not $boxesNamespace }}
+{{- fail "networkPolicy.boxes.namespace (or boxes.manage.namespace) must name the Boxes namespace when networkPolicy.childEgress is true" }}
+{{- end }}
+---
+# A sub-agent pod reaches DNS, Boxes, its own session services and the internet on 443.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "ash-operator.fullname" $ }}-child-egress
+  namespace: {{ . }}
+  labels:
+    app.kubernetes.io/name: {{ include "ash-operator.name" $ }}
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+spec:
+  podSelector:
+    matchLabels:
+      ash.inklogic.tech/session-kind: child
+  policyTypes:
+    - Egress
+  egress:
+    # Each destination policy also requires its own session-specific client label.
+    - to:
+        - podSelector:
+            matchExpressions:
+              - { key: ash.inklogic.tech/service-instance, operator: Exists }
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $boxesNamespace }}
+          podSelector:
+{{- if $.Values.networkPolicy.boxes.podSelector }}
+            matchLabels:
+{{- toYaml $.Values.networkPolicy.boxes.podSelector | nindent 14 }}
+{{- else }} {}
+{{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ $.Values.networkPolicy.boxes.port }}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+{{- with $.Values.networkPolicy.clusterCidrs }}
+            except:
+{{- toYaml . | nindent 14 }}
+{{- end }}
+      ports:
+        - protocol: TCP
+          port: 443
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if and .Values.networkPolicy.enabled .Values.skills.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "ash-operator.fullname" . }}-skills
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "ash-operator.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.boxes.namespace | default .Values.boxes.manage.namespace | default "boxes" | quote }}
+{{- with .Values.networkPolicy.boxes.podSelector }}
+          podSelector:
+            matchLabels:
+{{- toYaml . | nindent 14 }}
+{{- end }}
+      ports:
+        - { protocol: TCP, port: {{ .Values.networkPolicy.boxes.port }} }
+    # DNS, HTTPS, Kubernetes API and direct runner/helper connections.
+    - ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+        - { protocol: TCP, port: 443 }
+        - { protocol: TCP, port: 6443 }
+    - to:
+{{- range .Values.networkPolicy.namespaces }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ . | quote }}
+          podSelector:
+            matchExpressions:
+              - { key: ash.inklogic.tech/harness, operator: Exists }
+{{- end }}
+      ports:
+        - { protocol: TCP, port: 7070 }
+        - { protocol: TCP, port: 7071 }
+{{- with .Values.networkPolicy.operatorExtraEgress }}
+{{- toYaml . | nindent 4 }}
+{{- end }}
+{{- end }}

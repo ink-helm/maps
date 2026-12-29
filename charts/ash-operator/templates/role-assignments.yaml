@@ -1,0 +1,25 @@
+{{- if eq .Values.access.updateRoles "allowed" }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "ash-operator.fullname" . }}-roles
+  namespace: {{ .Values.env.ashOperatorGlobalAgentNamespace }}
+rules:
+  - apiGroups: ["ash.inklogic.tech"]
+    resources: ["roleassignments"]
+    verbs: ["create", "update", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "ash-operator.fullname" . }}-roles
+  namespace: {{ .Values.env.ashOperatorGlobalAgentNamespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "ash-operator.fullname" . }}-roles
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "ash-operator.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}

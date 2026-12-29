@@ -1,0 +1,47 @@
+{{- if and .Values.boxes.enabled .Values.boxes.manage.enabled }}
+{{- $ns := required "boxes.manage.namespace is required when boxes.manage.enabled is true" .Values.boxes.manage.namespace }}
+# The bucket pod sub-agents move their files through. Everything in it is short-lived:
+# the operator deletes what a session no longer needs, and this rule removes whatever
+# is left after one day, with no Ash running at all.
+apiVersion: boxes.inklogic.tech/v1alpha1
+kind: BoxesBucket
+metadata:
+  name: {{ .Values.boxes.bucket }}
+  namespace: {{ $ns }}
+  labels:
+    app.kubernetes.io/name: {{ include "ash-operator.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  cluster:
+    name: {{ .Values.boxes.manage.cluster }}
+  # A delete must really delete.
+  versioning: false
+  policies:
+    retention:
+      enabled: true
+      mode: Expire
+      days: 1
+      prefix: ""
+    # Uncommitted source is stored encrypted.
+    encryption:
+      enabled: true
+---
+# The operator's key. Its Secret ("<name>-credentials", keys accessKeyId and
+# secretAccessKey) is written in this namespace: make it available to the operator
+# under the name in boxes.credentialsSecret. No agent pod ever gets it.
+apiVersion: boxes.inklogic.tech/v1alpha1
+kind: BoxesApiKey
+metadata:
+  name: {{ .Values.boxes.bucket }}
+  namespace: {{ $ns }}
+  labels:
+    app.kubernetes.io/name: {{ include "ash-operator.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  cluster:
+    name: {{ .Values.boxes.manage.cluster }}
+  grants:
+    - bucket: {{ .Values.boxes.bucket }}
+      prefix: ""
+      permissions: [List, Read, Write, Delete]
+{{- end }}

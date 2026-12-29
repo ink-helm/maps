@@ -1,0 +1,97 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: roleassignments.ash.inklogic.tech
+spec:
+  conversion:
+    strategy: None
+  group: ash.inklogic.tech
+  names:
+    kind: RoleAssignment
+    listKind: RoleAssignmentList
+    plural: roleassignments
+    singular: roleassignment
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          spec:
+            properties:
+              role:
+                type: string
+              scope:
+                nullable: true
+                properties:
+                  org:
+                    nullable: true
+                    properties:
+                      connection:
+                        type: string
+                      name:
+                        type: string
+                    required:
+                    - connection
+                    - name
+                    type: object
+                  projects:
+                    items:
+                      properties:
+                        name:
+                          type: string
+                        namespace:
+                          type: string
+                      required:
+                      - name
+                      - namespace
+                      type: object
+                    nullable: true
+                    type: array
+                type: object
+              subjects:
+                items:
+                  properties:
+                    team:
+                      nullable: true
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          nullable: true
+                          type: string
+                      required:
+                      - id
+                      type: object
+                    user:
+                      nullable: true
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          nullable: true
+                          type: string
+                      required:
+                      - id
+                      type: object
+                  type: object
+                type: array
+            required:
+            - role
+            - subjects
+            type: object
+          status:
+            properties:
+              lastError:
+                nullable: true
+                type: string
+              valid:
+                type: boolean
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

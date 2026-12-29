@@ -1,0 +1,47 @@
+{{- if and .Values.skills.enabled (not .Values.skills.volume.existingClaim) }}
+{{- $csi := .Values.skills.volume.csi }}
+{{- $claim := include "ash-operator.skillsClaim" . }}
+{{- range .Values.networkPolicy.namespaces | default (list .Values.env.ashOperatorGlobalAgentNamespace) | uniq }}
+{{- $id := printf "%s-%s" $claim (printf "%s/%s/%s" $.Release.Namespace $.Release.Name . | sha256sum | trunc 12) }}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ $id }}
+spec:
+  capacity: { storage: 1Gi }
+  accessModes: [ReadOnlyMany]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef:
+    name: {{ $claim }}
+    namespace: {{ . }}
+  csi:
+    driver: {{ required "Set skills.volume.existingClaim or skills.volume.csi.driver" $csi.driver | quote }}
+    volumeHandle: {{ $id }}
+    readOnly: true
+{{- with $csi.volumeAttributes }}
+    volumeAttributes:
+{{- range $key, $value := . }}
+      {{ $key | quote }}: {{ $value | quote }}
+{{- end }}
+{{- end }}
+{{- if $csi.nodePublishSecretRef }}
+    nodePublishSecretRef:
+      name: {{ $csi.nodePublishSecretRef | quote }}
+      namespace: {{ . }}
+{{- end }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $claim }}
+  namespace: {{ . }}
+spec:
+  accessModes: [ReadOnlyMany]
+  storageClassName: ""
+  volumeName: {{ $id }}
+  resources:
+    requests: { storage: 1Gi }
+{{- end }}
+{{- end }}

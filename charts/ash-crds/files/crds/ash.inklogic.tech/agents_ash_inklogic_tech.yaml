@@ -1,0 +1,495 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: agents.ash.inklogic.tech
+spec:
+  conversion:
+    strategy: None
+  group: ash.inklogic.tech
+  names:
+    kind: Agent
+    listKind: AgentList
+    plural: agents
+    singular: agent
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          spec:
+            properties:
+              accounts:
+                description: 'Accounts this Agent works as, one per Connection. Default: the account of the Connection.'
+                items:
+                  properties:
+                    connection:
+                      description: Name of the Connection this account signs in to.
+                      type: string
+                    secretRef:
+                      description: "Secret in the Agent's namespace with the same keys as the Secret of the Connection: token, and email for Jira Cloud."
+                      properties:
+                        name:
+                          type: string
+                      required:
+                      - name
+                      type: object
+                  required:
+                  - connection
+                  - secretRef
+                  type: object
+                type: array
+              attribution:
+                description: Say in commits, comments, tickets and pull requests that an AI agent wrote them. Default false.
+                type: boolean
+              defaultHarness:
+                nullable: true
+                type: string
+              delegation:
+                properties:
+                  auto:
+                    properties:
+                      budget:
+                        description: 'Default { cpu: "4", memory: 8Gi }.'
+                        properties:
+                          cpu:
+                            type: string
+                          memory:
+                            type: string
+                        type: object
+                      cpuPercent:
+                        description: Default 70.
+                        exclusiveMaximum: false
+                        exclusiveMinimum: false
+                        format: int32
+                        maximum: 95.0
+                        minimum: 10.0
+                        type: integer
+                      expected:
+                        properties:
+                          default:
+                            description: 'Default { cpu: "1", memory: 1536Mi }.'
+                            properties:
+                              cpu:
+                                type: string
+                              memory:
+                                type: string
+                            type: object
+                          perHarness:
+                            additionalProperties:
+                              properties:
+                                cpu:
+                                  type: string
+                                memory:
+                                  type: string
+                              type: object
+                            description: Harness type to { cpu, memory }. Default {}.
+                            type: object
+                        type: object
+                      maxLocalChildren:
+                        description: Default 2.
+                        exclusiveMaximum: false
+                        exclusiveMinimum: false
+                        format: int32
+                        maximum: 8.0
+                        minimum: 0.0
+                        type: integer
+                      memoryPercent:
+                        description: Default 70.
+                        exclusiveMaximum: false
+                        exclusiveMinimum: false
+                        format: int32
+                        maximum: 95.0
+                        minimum: 10.0
+                        type: integer
+                      windowSeconds:
+                        description: Default 60.
+                        exclusiveMaximum: false
+                        exclusiveMinimum: false
+                        format: int32
+                        maximum: 600.0
+                        minimum: 10.0
+                        type: integer
+                    type: object
+                  childTimeoutSeconds:
+                    exclusiveMaximum: false
+                    exclusiveMinimum: false
+                    format: int32
+                    maximum: 14400.0
+                    minimum: 60.0
+                    type: integer
+                  harnesses:
+                    description: 'Deprecated: use spec.harnesses.'
+                    items:
+                      type: string
+                    nullable: true
+                    type: array
+                  integrate:
+                    description: auto | review. Default auto.
+                    pattern: ^(auto|review)$
+                    type: string
+                  maxConcurrent:
+                    exclusiveMaximum: false
+                    exclusiveMinimum: false
+                    format: int32
+                    maximum: 8.0
+                    minimum: 1.0
+                    type: integer
+                  maxDepth:
+                    exclusiveMaximum: false
+                    exclusiveMinimum: false
+                    format: int32
+                    maximum: 3.0
+                    minimum: 0.0
+                    type: integer
+                  maxTotal:
+                    exclusiveMaximum: false
+                    exclusiveMinimum: false
+                    format: int32
+                    maximum: 50.0
+                    minimum: 1.0
+                    type: integer
+                  messages:
+                    description: two-way | down | none. Default two-way.
+                    pattern: ^(two-way|down|none)$
+                    type: string
+                  peerMessages:
+                    type: boolean
+                  placement:
+                    properties:
+                      allowed:
+                        description: Any of local, pod; at least one. Default [local, pod].
+                        items:
+                          type: string
+                        maxItems: 2
+                        minItems: 1
+                        type: array
+                      default:
+                        description: local | pod | auto. Default local.
+                        pattern: ^(local|pod|auto)$
+                        type: string
+                      perHarness:
+                        additionalProperties:
+                          type: string
+                        description: Harness type to local | pod | auto. Default {}.
+                        type: object
+                    type: object
+                  pod:
+                    properties:
+                      checkpointSeconds:
+                        description: 0, or 60 to 3600. Default 300.
+                        exclusiveMaximum: false
+                        exclusiveMinimum: false
+                        format: int32
+                        maximum: 3600.0
+                        minimum: 0.0
+                        type: integer
+                      github:
+                        description: none | read. Default none.
+                        pattern: ^(none|read)$
+                        type: string
+                      maxBundleMiB:
+                        description: Default 200.
+                        exclusiveMaximum: false
+                        exclusiveMinimum: false
+                        format: int32
+                        maximum: 2048.0
+                        minimum: 1.0
+                        type: integer
+                      maxConcurrent:
+                        description: Default 3.
+                        exclusiveMaximum: false
+                        exclusiveMinimum: false
+                        format: int32
+                        maximum: 8.0
+                        minimum: 1.0
+                        type: integer
+                      perHarness:
+                        additionalProperties:
+                          properties:
+                            resources:
+                              properties:
+                                limits:
+                                  description: 'Default { cpu: "4", memory: 8Gi, ephemeral-storage: 20Gi }.'
+                                  properties:
+                                    cpu:
+                                      type: string
+                                    ephemeral-storage:
+                                      type: string
+                                    memory:
+                                      type: string
+                                  required:
+                                  - cpu
+                                  - ephemeral-storage
+                                  - memory
+                                  type: object
+                                requests:
+                                  description: 'Default { cpu: "1", memory: 2Gi, ephemeral-storage: 4Gi }.'
+                                  properties:
+                                    cpu:
+                                      type: string
+                                    ephemeral-storage:
+                                      type: string
+                                    memory:
+                                      type: string
+                                  required:
+                                  - cpu
+                                  - ephemeral-storage
+                                  - memory
+                                  type: object
+                              type: object
+                          type: object
+                        description: Harness type to { resources }. Default {}.
+                        type: object
+                      resources:
+                        properties:
+                          limits:
+                            description: 'Default { cpu: "4", memory: 8Gi, ephemeral-storage: 20Gi }.'
+                            properties:
+                              cpu:
+                                type: string
+                              ephemeral-storage:
+                                type: string
+                              memory:
+                                type: string
+                            required:
+                            - cpu
+                            - ephemeral-storage
+                            - memory
+                            type: object
+                          requests:
+                            description: 'Default { cpu: "1", memory: 2Gi, ephemeral-storage: 4Gi }.'
+                            properties:
+                              cpu:
+                                type: string
+                              ephemeral-storage:
+                                type: string
+                              memory:
+                                type: string
+                            required:
+                            - cpu
+                            - ephemeral-storage
+                            - memory
+                            type: object
+                        type: object
+                      rootUpdates:
+                        description: auto | manual | off. Default auto.
+                        pattern: ^(auto|manual|off)$
+                        type: string
+                      seedExcludeMiB:
+                        description: Default 50.
+                        exclusiveMaximum: false
+                        exclusiveMinimum: false
+                        format: int32
+                        maximum: 1024.0
+                        minimum: 1.0
+                        type: integer
+                      startTimeoutSeconds:
+                        description: Default 300.
+                        exclusiveMaximum: false
+                        exclusiveMinimum: false
+                        format: int32
+                        maximum: 1800.0
+                        minimum: 30.0
+                        type: integer
+                    type: object
+                  supervision:
+                    properties:
+                      autoEscalate:
+                        description: Default true.
+                        type: boolean
+                      heartbeatSeconds:
+                        description: Default 30.
+                        exclusiveMaximum: false
+                        exclusiveMinimum: false
+                        format: int32
+                        maximum: 300.0
+                        minimum: 10.0
+                        type: integer
+                      maxNudges:
+                        description: Default 6.
+                        exclusiveMaximum: false
+                        exclusiveMinimum: false
+                        format: int32
+                        maximum: 20.0
+                        minimum: 1.0
+                        type: integer
+                      questionTimeoutSeconds:
+                        description: Default 300.
+                        exclusiveMaximum: false
+                        exclusiveMinimum: false
+                        format: int32
+                        maximum: 3600.0
+                        minimum: 30.0
+                        type: integer
+                      quietSeconds:
+                        description: 0, or 60 to 3600. Default 600.
+                        exclusiveMaximum: false
+                        exclusiveMinimum: false
+                        format: int32
+                        maximum: 3600.0
+                        minimum: 0.0
+                        type: integer
+                    type: object
+                type: object
+              displayName:
+                nullable: true
+                type: string
+              editor:
+                properties:
+                  enabled:
+                    type: boolean
+                  ports:
+                    items:
+                      format: int32
+                      type: integer
+                    type: array
+                type: object
+              fastMode:
+                description: 'on | off | default. Default: default.'
+                pattern: ^(on|off|default)$
+                type: string
+              harness:
+                description: 'Deprecated: use defaultHarness.'
+                type: string
+              harnesses:
+                items:
+                  type: string
+                nullable: true
+                type: array
+              idleTimeoutSeconds:
+                exclusiveMaximum: false
+                exclusiveMinimum: false
+                format: int32
+                maximum: 86400.0
+                minimum: 30.0
+                type: integer
+              image:
+                type: string
+              imagePullPolicy:
+                type: string
+              inputTimeoutSeconds:
+                exclusiveMaximum: false
+                exclusiveMinimum: false
+                format: int32
+                maximum: 86400.0
+                minimum: 60.0
+                type: integer
+              interactive:
+                type: boolean
+              model:
+                nullable: true
+                type: string
+              models:
+                additionalProperties:
+                  type: string
+                type: object
+              onInputTimeout:
+                pattern: ^(continue|fail)$
+                type: string
+              owner:
+                nullable: true
+                pattern: ^[a-f0-9]{40}$
+                type: string
+              prompt:
+                maxLength: 65536
+                minLength: 0
+                nullable: true
+                type: string
+              role:
+                nullable: true
+                type: string
+              runnerMode:
+                description: 'Deprecated: print starts a session.'
+                pattern: ^(session|print)$
+                type: string
+              secretRef:
+                type: string
+              services:
+                items:
+                  type: string
+                type: array
+              skills:
+                nullable: true
+                properties:
+                  agentFolder:
+                    nullable: true
+                    type: string
+                  exclude:
+                    items:
+                      type: string
+                    type: array
+                  names:
+                    items:
+                      type: string
+                    type: array
+                  required:
+                    type: boolean
+                  selector:
+                    nullable: true
+                    properties:
+                      matchExpressions:
+                        items:
+                          properties:
+                            key:
+                              type: string
+                            operator:
+                              pattern: ^(In|NotIn|Exists|DoesNotExist)$
+                              type: string
+                            values:
+                              items:
+                                type: string
+                              type: array
+                          required:
+                          - key
+                          - operator
+                          type: object
+                        type: array
+                      matchLabels:
+                        additionalProperties:
+                          type: string
+                        type: object
+                    type: object
+                type: object
+              ticketTool:
+                description: Work on tickets and pull requests through Ash. Default true.
+                type: boolean
+              tools:
+                items:
+                  type: string
+                type: array
+            type: object
+          status:
+            properties:
+              avatar:
+                nullable: true
+                type: string
+              checkedAt:
+                format: date-time
+                nullable: true
+                type: string
+              conditions:
+                items:
+                  properties:
+                    message:
+                      nullable: true
+                      type: string
+                    reason:
+                      nullable: true
+                      type: string
+                    severity:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  type: object
+                type: array
+              state:
+                type: string
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

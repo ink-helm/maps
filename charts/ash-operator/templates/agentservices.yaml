@@ -1,0 +1,232 @@
+{{- if .Values.agentServices.install }}
+apiVersion: ash.inklogic.tech/v1
+kind: AgentService
+metadata:
+  name: postgres
+  namespace: {{ .Values.env.ashOperatorGlobalAgentNamespace }}
+spec:
+  displayName: Postgres 17
+  image: postgres:17.6-bookworm
+  port: 5432
+  env:
+    PGDATA: /var/lib/postgresql/data/pgdata
+    POSTGRES_DB: app
+    POSTGRES_USER: ash
+    POSTGRES_PASSWORD: $(password)
+  ready:
+    exec: [pg_isready, -h, "127.0.0.1", -U, ash, -d, app]
+    timeoutSeconds: 60
+  data: { path: /var/lib/postgresql/data, sizeLimit: 5Gi }
+  resources:
+    requests: { cpu: 250m, memory: 256Mi }
+    limits: { cpu: "1", memory: 1Gi }
+  modes: [shared, onDemand]
+  expose:
+    env:
+      PGHOST: $(host)
+      PGPORT: "5432"
+      PGUSER: ash
+      PGPASSWORD: $(password)
+      PGDATABASE: app
+      DATABASE_URL: postgres://ash:$(password)@$(host):5432/app
+    note: Start with your own migrations. All data is discarded at session end.
+---
+apiVersion: ash.inklogic.tech/v1
+kind: AgentService
+metadata:
+  name: garnet
+  namespace: {{ .Values.env.ashOperatorGlobalAgentNamespace }}
+spec:
+  displayName: Garnet (Redis protocol)
+  image: ghcr.io/microsoft/garnet:1.0.6
+  port: 6379
+  ready: { tcp: 6379, timeoutSeconds: 30 }
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+  modes: [shared, onDemand]
+  expose:
+    env:
+      REDIS_URL: redis://$(host):6379
+    note: In-memory Redis protocol with no password. Prefix your keys with ASH_SERVICE_SUFFIX.
+---
+apiVersion: ash.inklogic.tech/v1
+kind: AgentService
+metadata:
+  name: rabbitmq
+  namespace: {{ .Values.env.ashOperatorGlobalAgentNamespace }}
+spec:
+  displayName: RabbitMQ 4.3
+  image: rabbitmq:4.3.9-management
+  port: 5672
+  ports:
+    - { name: management, port: 15672 }
+  env:
+    RABBITMQ_DEFAULT_USER: ash
+    RABBITMQ_DEFAULT_PASS: $(password)
+    # The broker reads the node's memory, not the pod's: say what the limit below is (768Mi), so it slows publishers
+    # down at 60% of it instead of being killed.
+    RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: -rabbit total_memory_available_override_value 805306368
+  # The broker opens 5672 last. The rabbitmq CLI is too slow for a probe that must answer in one second.
+  ready: { tcp: 5672, timeoutSeconds: 120 }
+  data: { path: /var/lib/rabbitmq, sizeLimit: 2Gi }
+  resources:
+    requests: { cpu: 250m, memory: 256Mi }
+    limits: { cpu: "1", memory: 768Mi }
+  modes: [shared, onDemand]
+  expose:
+    env:
+      RABBITMQ_HOST: $(host)
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: ash
+      RABBITMQ_PASSWORD: $(password)
+      # No path: several clients read a trailing slash as an empty virtual host.
+      AMQP_URL: amqp://ash:$(password)@$(host):5672
+      RABBITMQ_MANAGEMENT_URL: http://$(host):15672
+    note: >-
+      AMQP 0-9-1 and 1.0 on virtual host "/". The user is an administrator. Declare queues durable or exclusive: this
+      version refuses queues that are neither. Put ASH_SERVICE_SUFFIX in the names of your
+      queues and exchanges, or create your own virtual host. The HTTP API is at $RABBITMQ_MANAGEMENT_URL/api with the
+      same user and password, for example curl -u "$RABBITMQ_USER:$RABBITMQ_PASSWORD" "$RABBITMQ_MANAGEMENT_URL/api/queues".
+      Everything is discarded at session end.
+{{- with .Values.agentServices.boxes.image }}
+---
+apiVersion: ash.inklogic.tech/v1
+kind: AgentService
+metadata:
+  name: boxes
+  namespace: {{ $.Values.env.ashOperatorGlobalAgentNamespace }}
+spec:
+  displayName: Boxes (S3 storage)
+  image: {{ . | quote }}
+  port: 7070
+  env:
+    # One node: no peers, no Postgres, no Redis. Jobs run in the process.
+    Cluster__Discovery__Mode: Static
+    Cluster__Secret: $(password)
+    Cluster__DataPath: /data
+    Storage__Backends__local__Type: File
+    Storage__Backends__local__Path: /data
+    Storage__FlushToDisk: "false"
+    # File, not InMemory: objects survive a restart of the container.
+    Index__Mode: File
+    Index__FilePath: /data/index
+    Jobs__Scheduler: BuiltIn
+    Encryption__ActiveKeyId: "1"
+    Encryption__Keyring__0__Id: "1"
+    Encryption__Keyring__0__RootKeyB64: $(key)
+    Pepper__CurrentVersion: "1"
+    Pepper__KeysBase64__1: $(key)
+    Security__AdminPassword: $(password)
+    Security__TokenSigningKey: $(key)
+    Security__RootAccessKey: ash
+    Security__RootSecretKey: $(password)
+    S3__Region: us-east-1
+    # The image turns server GC on, which is made for large nodes.
+    DOTNET_gcServer: "0"
+  ready:
+    exec: [curl, -fsS, -o, /dev/null, "http://127.0.0.1:7070/ready"]
+    timeoutSeconds: 90
+  data: { path: /data, sizeLimit: 5Gi }
+  resources:
+    requests: { cpu: 250m, memory: 256Mi }
+    limits: { cpu: "1", memory: 768Mi }
+  modes: [shared, onDemand]
+  expose:
+    env:
+      BOXES_URL: http://$(host):7070
+      BOXES_ACCESS_KEY: ash
+      BOXES_SECRET_KEY: $(password)
+      # The standard names, so the AWS SDKs and CLI use this store and never a real account by mistake.
+      AWS_ENDPOINT_URL_S3: http://$(host):7070
+      AWS_ACCESS_KEY_ID: ash
+      AWS_SECRET_ACCESS_KEY: $(password)
+      AWS_SESSION_TOKEN: ""
+      AWS_REGION: us-east-1
+      AWS_DEFAULT_REGION: us-east-1
+    note: >-
+      S3 storage, empty at start. Create your own bucket and put ASH_SERVICE_SUFFIX in its name (lower case). Use
+      path-style addressing (http://host:7070/bucket/key): set forcePathStyle or the same option in your SDK, as bucket
+      host names do not resolve. The AWS_* variables point the AWS SDKs and CLI at this store and replace the credentials
+      of an AWS Tool, so calls to a real AWS account do not work while they are set. Everything is discarded at session end.
+{{- end }}
+---
+apiVersion: ash.inklogic.tech/v1
+kind: AgentService
+metadata:
+  name: telem
+  namespace: {{ .Values.env.ashOperatorGlobalAgentNamespace }}
+spec:
+  displayName: Telemetry (Grafana, Loki, Tempo, Prometheus)
+  image: grafana/otel-lgtm:0.44.0
+  # OTLP over HTTP is the main port: every OpenTelemetry SDK speaks it, and so does curl.
+  port: 4318
+  ports:
+    - { name: otlp-grpc, port: 4317 }
+    - { name: grafana, port: 3000 }
+    - { name: prometheus, port: 9090 }
+    - { name: loki, port: 3100 }
+    - { name: tempo, port: 3200 }
+  # The ports the operator adds from the Agent's spec.editor.ports are scraped too.
+  scrape: { ports: [8080, 5000, 3000, 8000] }
+  env:
+    # The collector's own configuration plus a second one, read from this variable. Lists are replaced when
+    # configurations merge, so the metrics receivers of the image are repeated.
+    OTELCOL_EXTRA_ARGS: --config=env:ASH_OTELCOL_CONFIG
+    ASH_OTELCOL_CONFIG: >-
+      {"receivers":{"prometheus/app":{"config":{"scrape_configs":[{"job_name":"app","scrape_interval":"5s","scrape_timeout":"4s",
+      "fallback_scrape_protocol":"PrometheusText0.0.4","dns_sd_configs":$(scrapeConfigs)}]}}},
+      "service":{"pipelines":{"metrics":{"receivers":["otlp","prometheus/collector","prometheus/app"]}}}}
+    GF_AUTH_ANONYMOUS_ENABLED: "false"
+    GF_SECURITY_ADMIN_USER: ash
+    GF_SECURITY_ADMIN_PASSWORD: $(password)
+    # No calls to the outside: usage reports, update checks, news and plugin downloads.
+    GF_ANALYTICS_REPORTING_ENABLED: "false"
+    GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+    GF_NEWS_NEWS_FEED_ENABLED: "false"
+    GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    GF_PLUGINS_PUBLIC_KEY_RETRIEVAL_DISABLED: "true"
+    # Six Go processes share the memory limit below. Each collects garbage harder above this size.
+    GOMEMLIMIT: 300MiB
+    LOKI_EXTRA_ARGS: -reporting.enabled=false
+    # Tempo's other folders default to /var/tempo, which user 999 cannot create. The last flag is really named so.
+    TEMPO_EXTRA_ARGS: >-
+      -reporting.enabled=false
+      -live-store.wal.path=/data/tempo/live-store/traces
+      -live-store.shutdown_marker_dir=/data/tempo/live-store/shutdown-marker
+      -backend-schedulerbackend-scheduler.local-work-path=/data/tempo/scheduler
+    PYROSCOPE_EXTRA_ARGS: -usage-stats.enabled=false
+  # The image writes this file when every part answers and removes it when one stops.
+  ready:
+    exec: [test, -f, /tmp/ready]
+    timeoutSeconds: 300
+  data: { path: /data, sizeLimit: 5Gi }
+  resources:
+    requests: { cpu: 500m, memory: 1Gi }
+    limits: { cpu: "2", memory: 2Gi }
+  modes: [shared, onDemand]
+  expose:
+    env:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://$(host):4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      TELEM_OTLP_ENDPOINT: http://$(host):4318
+      TELEM_OTLP_GRPC_ENDPOINT: http://$(host):4317
+      TELEM_GRAFANA_URL: http://$(host):3000
+      TELEM_GRAFANA_USER: ash
+      TELEM_GRAFANA_PASSWORD: $(password)
+      TELEM_PROMETHEUS_URL: http://$(host):9090
+      TELEM_LOKI_URL: http://$(host):3100
+      TELEM_TEMPO_URL: http://$(host):3200
+    note: >-
+      Logs, traces and metrics of the app you work on. Send OTLP to $TELEM_OTLP_ENDPOINT (HTTP) or
+      $TELEM_OTLP_GRPC_ENDPOINT (gRPC). Start your app with OTEL_EXPORTER_OTLP_ENDPOINT=$TELEM_OTLP_ENDPOINT, as that
+      variable can point at Ash's own collector in your shell, and with an OTEL_SERVICE_NAME that contains
+      ASH_SERVICE_SUFFIX. Prometheus metrics: /metrics on ports 8080, 5000, 3000, 8000 and the Agent's own editor ports is
+      scraped every 5 seconds. The app must listen on 0.0.0.0, not on localhost. Check with the query up{job="app"}.
+      Read logs: curl -sG "$TELEM_LOKI_URL/loki/api/v1/query_range" --data-urlencode 'query={service_name="my-app"}'.
+      Read traces: curl -sG "$TELEM_TEMPO_URL/api/search" --data-urlencode 'q={resource.service.name="my-app"}', then
+      curl -s "$TELEM_TEMPO_URL/api/traces/TRACE_ID". Read metrics: curl -sG "$TELEM_PROMETHEUS_URL/api/v1/query"
+      --data-urlencode 'query=my_metric'. New data can take 15 seconds to show. Grafana is at $TELEM_GRAFANA_URL with
+      $TELEM_GRAFANA_USER and $TELEM_GRAFANA_PASSWORD. Everything is discarded at session end.
+{{- end }}

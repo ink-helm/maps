@@ -1,0 +1,25 @@
+apiVersion: v2
+name: ash-crds
+description: 'Custom Resource Definitions (CRDs) for the Ash operator. Contains all
+  CRDs for the ash.inklogic.tech API group. This chart must be installed before ash-operator
+  on every cluster.
+
+  '
+type: application
+version: 2026.12.632
+appVersion: "a589636"
+keywords:
+- ash
+- operator
+- crds
+- inklogic
+home: https://github.com/ink-logic/bob
+sources:
+- https://github.com/ink-logic/bob
+maintainers:
+- name: ink-logic
+  url: https://github.com/ink-logic
+annotations:
+  artifacthub.io/category: integration-delivery
+  ash.inklogic.tech/source-commit: a5896369ce9fdaee44c68ab098f93e8359765143
+  ash.inklogic.tech/source-commit-short: a589636

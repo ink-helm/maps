@@ -1,0 +1,30 @@
+apiVersion: ash.inklogic.tech/v1
+kind: ToolConfig
+metadata:
+  name: pip
+  namespace: __NAMESPACE__
+  labels:
+    ash.inklogic.tech/managed-by: ash
+spec:
+  type: pip
+  icon: package
+  description: The Python package index pip uses (~/.config/pip/pip.conf).
+  style: file
+  params:
+    type: object
+    items:
+      - { key: indexUrl, isPassword: true, optional: false, description: "The index URL; credentials go in it: https://user:token@host/simple" }
+      - { key: extraIndexUrl, isPassword: true, optional: true, description: An extra index searched after the main one. }
+      - { key: trustedHost, optional: true, description: A host pip trusts without TLS verification. }
+  file:
+    location: ~/.config/pip/pip.conf
+    escape: none
+    template: |
+      [global]
+      index-url = {{indexUrl}}
+      {{#if extraIndexUrl}}
+      extra-index-url = {{extraIndexUrl}}
+      {{/if}}
+      {{#if trustedHost}}
+      trusted-host = {{trustedHost}}
+      {{/if}}

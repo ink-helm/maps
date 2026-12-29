@@ -1,0 +1,45 @@
+{{- /*
+Write access for resource editing (design §19.9), only with resourceEditing.updateResources
+allowed. The generated ClusterRole gives the operator read, watch and status on Ash's CRDs,
+and get/create/update/patch/delete on Secrets for per-Job Secrets and runtime state.
+GitOps governs setup. Both modes support using agents, creating ad-hoc sessions and
+updating harness credentials at the configured secretRef regardless of ownership.
+For Tool setup and Secret deletion the API checks Ash ownership or the managed-by
+label because Kubernetes RBAC cannot select Secrets by label.
+*/}}
+{{- $mode := .Values.resourceEditing.updateResources }}
+{{- if not (has $mode (list "gitopsOnly" "allowed")) }}
+{{- fail "resourceEditing.updateResources must be gitopsOnly or allowed" }}
+{{- end }}
+{{- if eq $mode "allowed" }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "ash-operator.fullname" . }}-resource-editing
+  labels:
+    app.kubernetes.io/name: {{ include "ash-operator.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+rules:
+  - apiGroups: ["ash.inklogic.tech"]
+    resources: ["agents", "agentservices", "tools", "toolconfigs", "aiharnesses", "projects", "repos", "connections", "schedules", "budgetpolicies", "budgets"]
+    verbs: ["create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "ash-operator.fullname" . }}-resource-editing
+  labels:
+    app.kubernetes.io/name: {{ include "ash-operator.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "ash-operator.fullname" . }}-resource-editing
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "ash-operator.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}

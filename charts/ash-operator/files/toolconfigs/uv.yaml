@@ -1,0 +1,20 @@
+apiVersion: ash.inklogic.tech/v1
+kind: ToolConfig
+metadata:
+  name: uv
+  namespace: __NAMESPACE__
+  labels:
+    ash.inklogic.tech/managed-by: ash
+spec:
+  type: uv
+  icon: package
+  description: The default package index uv uses (environment only).
+  style: env
+  params:
+    type: object
+    items:
+      - { key: defaultIndex, isPassword: true, optional: false, description: "The index URL; credentials go in it: https://user:token@host/simple" }
+      - { key: extraIndexes, isPassword: true, optional: true, description: "More indexes, space separated, as name=url." }
+  env:
+    - { name: UV_DEFAULT_INDEX, template: "{{defaultIndex}}" }
+    - { name: UV_INDEX, template: "{{extraIndexes}}" }

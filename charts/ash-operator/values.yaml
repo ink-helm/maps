@@ -1,0 +1,520 @@
+# ash-operator default values
+credentials:
+  personal: allowed  # allowed, required or disabled
+
+# Role sticker pools, 0 disables a pool. IDs have two digits.
+avatars:
+  developer: 50
+  senior-developer: 50
+#
+# ── Image versioning contract ─────────────────────────────────────────────────
+#
+# The operator image version is determined by:
+#   image.repository  — full image repository path
+#   image.tag         — image tag to deploy
+#
+# runner.toolsImage.tag defaults to appVersion. Publish matching tools and
+# operator releases together. Set inject to false only for legacy baked images.
+runner:
+  inject: true
+  toolsImage:
+    repository: ghcr.io/ink-logic/ash-runner
+    tag: ""
+    pullPolicy: IfNotPresent
+    pullSecrets: [] # Secret names in each agent namespace, e.g. [gh-ink]
+
+# Docker image tags published by CI:
+#   main branch   : yyyy.m.d-<sha7>                  (e.g. 2026.4.20-abc1234)
+#   feature branch: yyyy.m.d-<branch-slug>-<sha7>    (e.g. 2026.4.20-feature-69-abc1234)
+#   release tag   : <semver without v>               (e.g. 1.2.3)
+#
+# To pin a specific image version at deploy time, set tag in your Fleet bundle
+# values or via --set at helm upgrade time:
+#
+#   image:
+#     tag: "2026.4.20-abc1234"
+#
+# ── Secrets (never put secrets in this file) ─────────────────────────────────
+#
+# The operator reads /secrets/ash/config.json, which this chart mounts from the
+# Secret named by githubSecret.name (key: config.json). Keep every credential in
+# that file:
+#
+#   GitHub:ApiKey, GitHub:WebhookSecret   built-in connection only
+#   Security:AdminPassword                dashboard login password
+#   Security:TokenSigningKey              signs dashboard login tokens
+#
+# Without Security:AdminPassword the password is "admin" and the operator logs a
+# warning. Setting publicUrl requires an explicit non-default password.
+# If TokenSigningKey is omitted the operator creates ash-login-signing once
+# in the global agent namespace. Set a strong password before enabling login.
+#
+# The Secret is mounted with subPath, so it is read once at startup. After you
+# change it, restart the operator: kubectl rollout restart deploy/<release> -n <ns>
+#
+# replicaCount must stay at 1. The operator has no leader election and keeps its
+# dispatch state in memory, so extra replicas would dispatch the same work twice.
+#
+# ─────────────────────────────────────────────────────────────────────────────
+
+image:
+  repository: ghcr.io/ink-logic/ash-operator
+  tag: "" # appVersion with injection, latest with legacy baked images
+  pullPolicy: Always
+
+imagePullSecrets:
+  - name: gh-ink
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  name: ""
+
+# Keep at 1. See the note on replicas above.
+replicaCount: 1
+
+# ── Telemetry ────────────────────────────────────────────────────────────────
+#
+# Ash's own metrics are always served, anonymously, at /metrics on the operator
+# HTTP port (Prometheus text format). Pick how Prometheus finds them:
+#
+#   prometheusScrape      prometheus.io/* pod annotations (annotation-based discovery)
+#   serviceMonitor        a ServiceMonitor (needs the Prometheus Operator CRDs)
+#
+# OTLP export is off until otlpEndpoint is set. With it set, the operator pushes
+# metrics and traces to the collector as well.
+#
+# Example: the local dev stack (docker-stacks/dev) runs an OpenTelemetry collector
+# with OTLP gRPC on host port 4317 and OTLP HTTP on 4318; Prometheus (9090) scrapes
+# the collector's exporter and Grafana is on 3000. The collector runs on the host,
+# not in the cluster, so pods reach it through the host alias of your cluster:
+#
+#   Docker Desktop / k3d      host.docker.internal
+#   Rancher Desktop           host.rancher-desktop.internal
+#   k3s on Linux              the node's address, e.g. the docker0 gateway 172.17.0.1
+#
+#   metrics:
+#     otlpEndpoint: "http://host.docker.internal:4317"
+#     otlpProtocol: grpc
+#   agentTelemetry:
+#     otlpEndpoint: "http://host.docker.internal:4318"
+#     otlpProtocol: http/protobuf
+metrics:
+  prometheusScrape: false
+  otlpEndpoint: ""        # OTel:OtlpEndpoint. Empty: no OTLP export.
+  otlpProtocol: grpc      # grpc (port 4317) or http/protobuf (port 4318)
+  logs: false             # also export logs over OTLP (OTel:EnableLogsExporter)
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    labels: {}            # e.g. release: kube-prometheus-stack
+
+# Telemetry of the agents themselves. When otlpEndpoint is set, every agent pod gets
+# ASH_OTLP_ENDPOINT, ASH_OTLP_PROTOCOL and OTEL_RESOURCE_ATTRIBUTES (ash.agent,
+# ash.role, ash.harness, ash.job, ash.repo, ash.issue). The runner turns these into
+# Claude Code's and Codex's own OpenTelemetry settings, and the harness sends
+# straight to the collector: Ash is not in that data path. Prompts and responses are
+# never exported. OpenCode and Cursor have no telemetry of their own; they are
+# covered by Ash's ash_session_* metrics, which are the same for all four harnesses.
+agentTelemetry:
+  otlpEndpoint: ""              # Telemetry:AgentOtlpEndpoint, reachable from agent pods
+  otlpProtocol: http/protobuf   # http/protobuf or grpc
+
+# Optional Grafana dashboard (Ash plus harness token and cost metrics) as a ConfigMap
+# for the Grafana sidecar. The JSON is files/grafana-dashboard.json; it can also be
+# imported by hand.
+grafanaDashboard:
+  enabled: false
+  labels:
+    grafana_dashboard: "1"
+
+# ── Agent sessions ───────────────────────────────────────────────────────────
+# SSH over Ash HTTPS. No SSH Service or inbound pod port.
+editor:
+  enabled: true
+  allowBoardSessionsForAdmins: false
+  server: ""                    # public Ash origin, defaults to https://<ingress.host>
+  tokenLifetimeHours: 12
+  tunnel:
+    perSession: 16
+    perUser: 32
+    idleSeconds: 900
+    lifetimeSeconds: 14400
+    maxBytes: 0                # combined bytes in both directions per stream, 0 disables
+  resources:
+    requests: { cpu: 10m, memory: 64Mi }
+    limits: { cpu: "1", memory: 1Gi }
+
+sessions:
+  uploads:
+    imageBytes: 5242880
+    fileBytes: 20971520
+    count: 10
+    sessionBytes: 104857600
+  # Image for login ("Connect subscription") and quota probe pods. Any agent image
+  # with the requested CLIs works. Without it, both features are
+  # off, unless an AiHarness sets spec.setupImage.
+  setupImage: ""
+  podAccess: auto             # auto | podIp | apiProxy (how the operator reaches port 7070)
+  runnerProbeSeconds: 45
+  retainFinishedMinutes: 30   # how long a finished session can still be opened
+  maxJobSeconds: 14400        # activeDeadlineSeconds of agent Jobs
+  loginTimeoutMinutes: 15     # a setup pod lives at most this long
+
+  # ── Ad-hoc user sessions ───────────────────────────────────────────────────
+  #
+  # A signed-in user starts a session from the dashboard, without an issue. It is
+  # one Job with one pod, built from an Agent listed here and nothing the user can
+  # choose beyond what is listed here. Off by default.
+  #
+  # Only the owner and administrators can read personal work. Only its owner
+  # can act. Set an explicit emergency password before enabling provider login.
+  #   - eight hours without an action of the owner end the session and discard
+  #     everything that was not pushed. A lost pod loses the same.
+  #
+  # Needs sessions.podAccess podIp (or auto, in the cluster): the operator reaches an
+  # ad-hoc pod directly over mutual TLS, which the API-server proxy cannot do. Each
+  # agent namespace needs its own copy of the harness Secret, as for issue Jobs.
+  #
+  # Pods run as non-root (uids below), with no service account token, no host
+  # mounts, no added capabilities and the runtime default seccomp profile, with hard
+  # limits and requests at half of them. A namespace ResourceQuota still applies.
+  adhoc:
+    enabled: false
+    # Repository workspaces: the user signs in to GitHub with their own device login,
+    # in a helper container beside the agent; Ash's issue token is never used. Keep
+    # this off until the device login, the helper transport and the clean-up have
+    # been proven on your cluster (docs/agent-sessions/design.md §18.5). Empty
+    # workspaces work without it.
+    repoEnabled: false
+    # The Agents sessions may use. An Agent that is not listed is never offered.
+    #   - namespace: ash
+    #     name: snr-dev
+    #     harnesses: [codex]            # AiHarnesses that may be the primary besides the Agent's own
+    #     models:                       # models offered per AiHarness name
+    #       claude: [claude-opus-5-6, claude-sonnet-5-6, claude-fable-5-2, claude-haiku-5-5]
+    #       codex: [gpt-6.3-astra, gpt-6.2-sol]
+    # A session gets the Agent's Tools (spec.tools) without any that carries a GitHub
+    # credential (design §19.6). The former buildKeys setting is gone.
+    agents: []
+    # Trusted agent images, matched whole. An Agent on another image is never offered.
+    images: []
+    maxRoots: 2                 # running sessions per owner, across namespaces
+    maxChildPods: 4             # pod sub-agents per owner, across that owner's sessions
+    createAttempts: 5           # per owner, per createWindowMinutes
+    createWindowMinutes: 10
+    deviceStarts: 5             # GitHub sign-ins per owner, per deviceWindowMinutes
+    deviceWindowMinutes: 15
+    idleSeconds: 28800          # owner inactivity that ends a session (300 to 86400)
+    root:                       # hard limits of the agent container
+      cpu: "2"
+      memory: 4Gi
+      ephemeralStorage: 10Gi
+    child:                      # hard limits of a pod sub-agent; a tighter Agent setting wins
+      cpu: "2"
+      memory: 4Gi
+      ephemeralStorage: 10Gi
+    helper:                     # hard limits of the GitHub helper container
+      cpu: 500m
+      memory: 512Mi
+      ephemeralStorage: 4Gi
+    agentUid: 10001             # the image must give this user a writable home
+    helperUid: 10002            # never the agent's
+    exchangeGid: 10003          # owns the one directory both containers see
+    # Mutual TLS between the operator and ad-hoc pods. The chart makes two CAs and
+    # the operator's client certificate once and keeps them on upgrade (it reads the
+    # Secret back from the cluster). The operator signs one server certificate per
+    # Job, named after the Job's UID. No key of this Secret ever reaches an agent pod.
+    # Tools that only run "helm template" cannot see the cluster and would make new
+    # CAs every time, which cuts off running sessions: create the Secret yourself
+    # (keys server-ca.crt, server-ca.key, client-ca.crt, client.crt, client.key) and
+    # set create to false there.
+    tls:
+      create: true
+      secretName: ""            # default: <release>-adhoc-tls
+
+# ── Resources, Tools and resource editing ────────────────────────────────────
+#
+# GitOps controls setup for Agent, AgentService, Tool, ToolConfig, AiHarness, Project and Repo.
+#   gitopsOnly  (default) Prepare and copy YAML with Secret values redacted. Apply
+#               resource changes, Tool configuration and Secret deletion through GitOps.
+#   allowed     Writers can apply these changes from the dashboard. The chart grants
+#               CRD write verbs and Secret listing. Tool configuration and Secret deletion
+#               require Ash ownership or the ash.inklogic.tech/managed-by: ash label.
+# Ash audits setup writes in the operator log, dashboard activity and Kubernetes Events.
+#
+# In both modes users can connect to agents and create and use ad-hoc sessions.
+# Harness login and removal update keys in the configured secretRef regardless
+# of ownership. Runtime Jobs and status updates continue.
+resourceEditing:
+  updateResources: gitopsOnly
+
+# Role writes have their own GitOps switch. Set the external HTTPS URL,
+# including the reverse proxy prefix and excluding /ui, for provider login.
+access:
+  updateRoles: allowed
+  publicUrl: ""
+
+# Default ToolConfigs (design §19.3), rendered into toolConfigs.namespace (default:
+# env.ashOperatorGlobalAgentNamespace). Ash's CRDs (the ash-crds chart) must be
+# installed first. An Agent gets no tool unless it lists a Tool in spec.tools.
+toolConfigs:
+  install: true
+  namespace: ""
+  types: [nuget, npm, netbird, pip, uv, kubeconfig]
+
+# Web Push. Needs a contact for the VAPID keys (mailto: or an https URL) and the
+# dashboard served over HTTPS. Without a subject, in-page notifications still work.
+push:
+  enabled: true
+  subject: ""                 # e.g. mailto:ops@example.internal
+  notifyOnIdle: false
+
+# ── Usage analytics ──────────────────────────────────────────────────────────
+#
+# Token and cost rollups are kept in ConfigMaps in the release namespace, labelled
+# ash.inklogic.tech/usage=true: ash-usage-YYYY-MM (one key per UTC day),
+# ash-usage-hourly (last 48 hours) and ash-usage-jobs. No database.
+analytics:
+  prices:
+    feed:
+      enabled: true
+      url: https://models.dev/api.json
+      intervalHours: 24
+  enabled: true
+  retainMonths: 14
+  maxRowsPerDay: 200
+  flushSeconds: 60
+
+# The price table behind every "estimated (API-equivalent)" cost: public API list
+# prices per million tokens, matched by model-id pattern, first match wins. The
+# defaults are files/model-prices.json. Edit the ConfigMap, or use the Usage page
+# (PUT /api/v1/analytics/prices). An existing table is kept on "helm upgrade" (the
+# chart reads it back from the cluster). Tools that only run "helm template" cannot
+# see the cluster and would write the defaults again: set create to false there
+# after the first install. Estimates are not an invoice: most agents run on
+# subscriptions.
+modelPrices:
+  create: true
+  configMapName: ash-model-prices
+
+# ── Pod sub-agents (Boxes) ───────────────────────────────────────────────────
+#
+# A delegate sub-agent can run in a pod of its own (Agent spec.delegation.placement).
+# That needs Boxes: the parent and the child exchange their files as git bundles in
+# one bucket, through presigned URLs the operator signs. No agent pod ever gets a
+# Boxes key, and no agent pod ever mounts Boxes: /workspace is always a local emptyDir.
+#
+# With boxes.enabled false (the default) nothing changes: every sub-agent runs in
+# its parent's pod, and the dashboard's Config page says why pod placement is off.
+#
+# Setup:
+#   1. A bucket (default ash-sync) with an Expire retention of 1 day, encryption on
+#      and versioning off, and an API key that may List, Read, Write and Delete in
+#      it. Set boxes.manage.enabled to let this chart render both as BoxesBucket and
+#      BoxesApiKey in the BoxesCluster's namespace, or create them yourself.
+#   2. A Secret in the operator's namespace with the keys accessKeyId and
+#      secretAccessKey, named by boxes.credentialsSecret. A BoxesApiKey writes these
+#      keys to "<key name>-credentials" in its own namespace: copy that Secret, or,
+#      when Ash runs in the same namespace as Boxes, name it here. Without the
+#      Secret the operator still starts, and reports that it is missing.
+#   3. boxes.endpoint: the Boxes S3 address as the operator reaches it.
+#      boxes.podEndpoint: the address as agent pods reach it, when that differs
+#      (presigned URLs are signed for this host).
+#
+# The operator deletes what a session no longer needs and sweeps orphaned prefixes;
+# the bucket's 1-day rule is the last net. Objects live under
+# <namespace>/<root job uid>/root/ and .../agents/<id>/.
+boxes:
+  enabled: false
+  endpoint: ""              # http://boxes-public.<ns>.svc:7070
+  podEndpoint: ""           # default: endpoint
+  bucket: ash-sync
+  credentialsSecret: ash-boxes-credentials
+  manage:                   # optional: render BoxesBucket and BoxesApiKey
+    enabled: false
+    namespace: ""           # the BoxesCluster's namespace (required when enabled)
+    cluster: boxes          # the BoxesCluster's name
+
+# Cluster limits of pod sub-agents. Per-Agent limits are in spec.delegation.pod.
+# Only read when boxes.enabled is true.
+delegation:
+  enabled: true             # false: no broker runs and pod placement is unavailable
+  maxChildPodsPerRoot: 6    # sub-agent pods of one session
+  maxChildPods: 20          # sub-agent pods in the whole cluster
+
+# ── Network ──────────────────────────────────────────────────────────────────
+#
+# Optional NetworkPolicy per agent namespace: agent, login and quota pods accept
+# connections on the runner port (7070) from the operator pod only. Needs a CNI
+# that enforces NetworkPolicy. Every runner call also needs the per-job token.
+# Leave it off when sessions.podAccess is apiProxy: the API server then makes the
+# connection, and its address is not something a pod selector can match.
+#
+# childEgress adds, in the same namespaces, an egress policy for the pods of
+# sub-agents (label ash.inklogic.tech/session-kind: child): DNS, the Boxes service,
+# and port 443 outside the cluster. A sub-agent pod can then reach no other pod.
+# It is rendered only when both networkPolicy.enabled and boxes.enabled are true.
+networkPolicy:
+  enabled: false
+  namespaces: []              # every namespace agent Jobs run in, e.g. [ash, team-1]
+  operatorExtraEgress: []     # extra destinations when skills enable operator egress isolation, e.g. OTLP
+  childEgress: true           # child pods: DNS, the Boxes service, 443 outside the cluster
+  boxes:                      # where child pods reach Boxes
+    namespace: ""             # default: boxes.manage.namespace
+    podSelector: {}           # labels of the Boxes pods; empty: every pod in that namespace
+    port: 7070
+  clusterCidrs:               # the pod and service ranges: 443 is allowed everywhere but here
+    - 10.42.0.0/16
+    - 10.43.0.0/16
+  # With sessions.adhoc.enabled, the pods of ad-hoc sessions (label
+  # ash.inklogic.tech/session-kind: adhoc) accept the operator only, on the runner
+  # port (7070) and the GitHub helper port (7071), and reach only DNS, Boxes (when
+  # enabled) and port 443 outside the cluster: no other pod, no service, no cloud
+  # metadata address. GitHub, the harness providers and package registries are
+  # reached on 443. A NetworkPolicy cannot separate the two containers of one pod:
+  # the helper answers the operator's client certificate only for that reason.
+  adhoc:
+    blockedCidrs:               # also refused, besides clusterCidrs
+      - 169.254.169.254/32
+    extraEgress: []             # further egress rules, e.g. an OTLP collector or an egress proxy
+
+podAnnotations: {}
+podLabels: {}
+
+# Pod security context of the operator. The image runs as a non-root user, and a
+# Secret volume belongs to root: fsGroup is the group the kubelet gives the mounted
+# files to and adds to the operator's process. The ad-hoc TLS Secret is mounted
+# 0440 for that group, so without an fsGroup the operator cannot read its own keys
+# and ad-hoc sessions are unavailable (the chart refuses that combination). Any
+# group id works; it only has to be set.
+podSecurityContext:
+  fsGroup: 10000
+
+resources: {}
+
+# Both probes hit the container port 8080 (named "http"). /healthz and /readyz
+# are anonymous. They are not behind the dashboard login.
+probes:
+  readiness:
+    path: /readyz
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 2
+    failureThreshold: 3
+  liveness:
+    path: /healthz
+    initialDelaySeconds: 15
+    periodSeconds: 20
+    timeoutSeconds: 2
+    failureThreshold: 3
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+env:
+  ashOperatorGlobalAgentNamespace: ash
+
+# Secret holding config.json (see "Secrets" above).
+githubSecret:
+  name: ash-github
+
+# The Service serves three things on the same port:
+#   - the dashboard at /ui/ and the API at /api/v1 (login required for the API)
+#   - anonymous Prometheus metrics at /metrics
+#   - the GitHub webhook at POST /webhook/github (HMAC-signed by GitHub:WebhookSecret)
+# The container listens on 8080. targetPort is the named port "http".
+service:
+  type: ClusterIP
+  port: 80
+
+# Optional Ingress for the dashboard and the webhook. Disabled by default.
+# Both share one host. Every path goes to the operator Service on port "http".
+#
+# SSE: the live stream at /api/v1/stream needs the proxy NOT to buffer responses.
+# The operator already sends "X-Accel-Buffering: no", but set the annotations
+# below too, so the Ingress controller behaves the same without relying on it.
+# Use a read timeout longer than the 15-second heartbeat (3600 s is typical).
+# Example for ingress-nginx:
+#
+#   annotations:
+#     nginx.ingress.kubernetes.io/proxy-buffering: "off"
+#     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+#     nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+#
+# Tokens for the live stream are passed as ?access_token=, so the query string
+# ends up in access logs. Keep Ingress access logs restricted, or do not log
+# query strings.
+ingress:
+  enabled: false
+  className: ""                  # e.g. nginx
+  host: ""                       # required when enabled, e.g. ash.example.internal
+  path: /
+  pathType: Prefix
+  annotations: {}
+  tls: []
+  # tls:
+  #   - secretName: ash-tls
+  #     hosts:
+  #       - ash.example.internal
+
+agent:
+  # Used when Agent.spec.image is empty. See docs/agent-images.md for requirements.
+  defaultImage: ghcr.io/ink-logic/ash-agent:latest
+
+skills:
+  enabled: false
+  bucket: ai-skills
+  boxes:
+    url: ""                     # Boxes origin without /api/v1
+    apiKeySecret: { name: "", key: apiKey } # List and Read on this bucket, operator namespace
+  refreshSeconds: 60
+  maxFileBytes: 8388608
+  maxSkillBytes: 33554432
+  maxSkills: 300
+  maxBundleBytes: 268435456
+  volume:
+    existingClaim: ""           # same claim name in each Job namespace, or configure CSI below
+    csi:
+      driver: ""
+      volumeAttributes: {}      # driver-specific bucket and endpoint settings
+      nodePublishSecretRef: ""  # name in each Job namespace, used only by CSI
+
+# Tickets and pull requests through Ash (contracts §21). An Agent opts out with spec.ticketTool: false.
+ticketTool:
+  enabled: true
+  writesPerHour: 30       # per session
+  readsPerHour: 120       # per session
+  maxCreated: 10          # tickets one session may create
+  maxDepth: 2             # a ticket from a ticket from a ticket
+  maxPerOrigin: 30        # tickets that may come out of one ticket in all
+  maxMovesPerDay: 20      # moves and label changes by agents on one ticket
+  dashboardUrl: ""        # link to the session in comments. Empty: the operator's public address, or no link
+
+# Disposable services in the root Job namespace. Examples live in the global Agent namespace.
+agentServices:
+  install: true
+  # Image of the shipped "boxes" service (S3 storage). Placeholder: boxes.inklogic.tech/images is the OCI bucket it
+  # will be published to; until then the service cannot start. Point it at your own registry if you mirror it.
+  # Empty leaves the service out.
+  boxes:
+    image: boxes.inklogic.tech/images/boxes:0.1.0
+  limits:
+    maxShared: 5
+    maxOnDemand: 3
+    maxTtlSeconds: 1800
+    cpu: "6"
+    memory: 6Gi
+    disk: 20Gi
+
+# Named connections in env.ashOperatorGlobalAgentNamespace. Keep credentials in Secrets.
+# Leave empty to use the GitHub settings when no Connection CRs exist.
+connections: {}
+#  enterprise:
+#    type: github
+#    edition: server
+#    url: https://git.example.com
+#    uses: [tracker, code]
+#    secretRef: { name: ash-connection-enterprise }

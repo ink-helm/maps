@@ -1,0 +1,20 @@
+{{- if and .Values.analytics.enabled .Values.modelPrices.create }}
+{{- /* An edited table survives upgrades: when the ConfigMap exists, its data is rendered back unchanged. */}}
+{{- $existing := lookup "v1" "ConfigMap" .Release.Namespace .Values.modelPrices.configMapName }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.modelPrices.configMapName }}
+  labels:
+    app.kubernetes.io/name: {{ include "ash-operator.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    ash.inklogic.tech/usage: "true"
+  annotations:
+    helm.sh/resource-policy: keep
+data:
+{{- if and $existing $existing.data (hasKey $existing.data "prices.json") }}
+  prices.json: {{ index $existing.data "prices.json" | toJson }}
+{{- else }}
+  prices.json: {{ .Files.Get "files/model-prices.json" | toJson }}
+{{- end }}
+{{- end }}

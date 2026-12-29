@@ -1,0 +1,53 @@
+apiVersion: ash.inklogic.tech/v1
+kind: ToolConfig
+metadata:
+  name: nuget
+  namespace: __NAMESPACE__
+  labels:
+    ash.inklogic.tech/managed-by: ash
+spec:
+  type: nuget
+  icon: package
+  description: NuGet package sources and their credentials (~/.nuget/NuGet/NuGet.Config).
+  style: file
+  params:
+    type: array
+    items:
+      - { key: name, optional: false, description: The name of the NuGet source. }
+      - { key: url, optional: false, description: The URL of the NuGet source. }
+      - { key: username, optional: true, description: The username for the NuGet source. }
+      - { key: password, isPassword: true, optional: true, description: The password or token for the NuGet source. }
+      - { key: packageGlob, optional: true, description: "Package pattern this source serves, e.g. Dbones.*" }
+  file:
+    location: ~/.nuget/NuGet/NuGet.Config
+    template: |
+      <?xml version="1.0" encoding="utf-8"?>
+      <configuration>
+        <packageSources>
+          <clear />
+          <add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" />
+          {{#each params}}
+          <add key="{{name}}" value="{{url}}" />
+          {{/each}}
+        </packageSources>
+        <packageSourceCredentials>
+          {{#each params}}
+          {{#if password}}
+          <{{name}}>
+            <add key="Username" value="{{username}}" />
+            <add key="ClearTextPassword" value="{{password}}" />
+          </{{name}}>
+          {{/if}}
+          {{/each}}
+        </packageSourceCredentials>
+        {{#if (any params "packageGlob")}}
+        <packageSourceMapping>
+          <packageSource key="nuget.org"><package pattern="*" /></packageSource>
+          {{#each params}}
+          {{#if packageGlob}}
+          <packageSource key="{{name}}"><package pattern="{{packageGlob}}" /></packageSource>
+          {{/if}}
+          {{/each}}
+        </packageSourceMapping>
+        {{/if}}
+      </configuration>

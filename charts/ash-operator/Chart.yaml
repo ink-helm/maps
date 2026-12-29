@@ -1,0 +1,27 @@
+apiVersion: v2
+name: ash-operator
+description: 'Runtime operator workload for the Ash platform. Deploys the Deployment,
+  Service (dashboard and GitHub webhook on port 8080), ServiceAccount, ClusterRole,
+  ClusterRoleBinding and an optional Ingress (disabled by default) for the ash-operator.
+  Requires the ash-crds chart to be installed first.
+
+  '
+type: application
+version: 2026.12.632
+appVersion: "a589636"
+keywords:
+- ash
+- operator
+- kubernetes
+- inklogic
+home: https://github.com/ink-logic/bob
+sources:
+- https://github.com/ink-logic/bob
+maintainers:
+- name: ink-logic
+  url: https://github.com/ink-logic
+dependencies: []
+annotations:
+  artifacthub.io/category: integration-delivery
+  ash.inklogic.tech/source-commit: a5896369ce9fdaee44c68ab098f93e8359765143
+  ash.inklogic.tech/source-commit-short: a589636

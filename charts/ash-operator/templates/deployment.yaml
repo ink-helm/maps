@@ -1,0 +1,287 @@
+{{- $release := default (ternary .Chart.AppVersion "latest" .Values.runner.inject) .Values.image.tag -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ash-operator.fullname" . }}
+  labels:
+    app.kubernetes.io/name: {{ include "ash-operator.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "ash-operator.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ include "ash-operator.name" . }}
+        app.kubernetes.io/instance: {{ .Release.Name }}
+{{- with .Values.podLabels }}
+{{- toYaml . | nindent 8 }}
+{{- end }}
+{{- $annotations := deepCopy .Values.podAnnotations }}
+{{- if .Values.metrics.prometheusScrape }}
+{{- $_ := set $annotations "prometheus.io/scrape" "true" }}
+{{- $_ := set $annotations "prometheus.io/path" "/metrics" }}
+{{- $_ := set $annotations "prometheus.io/port" "8080" }}
+{{- end }}
+{{- if .Values.sessions.adhoc.enabled }}
+{{- $_ := set $annotations "ash.inklogic.tech/adhoc-settings" (toJson .Values.sessions.adhoc | sha256sum) }}
+{{- end }}
+{{- with $annotations }}
+      annotations:
+{{- toYaml . | nindent 8 }}
+{{- end }}
+    spec:
+{{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+{{- toYaml . | nindent 8 }}
+{{- end }}
+      serviceAccountName: {{ include "ash-operator.serviceAccountName" . }}
+{{- if and .Values.sessions.adhoc.enabled (not (.Values.podSecurityContext | default dict).fsGroup) }}
+{{- fail "sessions.adhoc.enabled needs podSecurityContext.fsGroup: the operator runs as a non-root user and reads its TLS keys through that group" }}
+{{- end }}
+{{- with .Values.podSecurityContext }}
+      securityContext:
+{{- toYaml . | nindent 8 }}
+{{- end }}
+      containers:
+        - name: operator
+          image: "{{ .Values.image.repository }}:{{ $release }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: ASH_CREDENTIALS__PERSONAL
+              value: {{ .Values.credentials.personal | quote }}
+            - name: ASH_SESSIONS__TOOLS__INJECT
+              value: {{ .Values.runner.inject | quote }}
+{{- if .Values.runner.inject }}
+            - name: ASH_SESSIONS__TOOLS__IMAGE
+              value: {{ printf "%s:%s" .Values.runner.toolsImage.repository (default .Chart.AppVersion .Values.runner.toolsImage.tag) | quote }}
+            - name: ASH_SESSIONS__TOOLS__VERSION
+              value: {{ $release | quote }}
+            - name: ASH_SESSIONS__TOOLS__PULLPOLICY
+              value: {{ .Values.runner.toolsImage.pullPolicy | quote }}
+{{- range $i, $name := .Values.runner.toolsImage.pullSecrets }}
+            - name: ASH_SESSIONS__TOOLS__PULLSECRETS__{{ $i }}
+              value: {{ $name | quote }}
+{{- end }}
+{{- end }}
+            - name: ASH_OPERATOR__DEFAULTIMAGE
+              value: {{ .Values.agent.defaultImage | quote }}
+            - name: ASH_AVATARS__DEVELOPER
+              value: {{ .Values.avatars.developer | quote }}
+            - name: ASH_AVATARS__SENIORDEVELOPER
+              value: {{ index .Values.avatars "senior-developer" | quote }}
+            - name: ASH_SKILLS__ENABLED
+              value: {{ .Values.skills.enabled | quote }}
+{{- if .Values.skills.enabled }}
+            - name: ASH_SKILLS__CLAIM
+              value: {{ include "ash-operator.skillsClaim" . | quote }}
+            - name: ASH_SKILLS__URL
+              value: {{ required "Set skills.boxes.url" .Values.skills.boxes.url | quote }}
+            - name: ASH_SKILLS__APIKEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "Set skills.boxes.apiKeySecret.name" .Values.skills.boxes.apiKeySecret.name | quote }}
+                  key: {{ .Values.skills.boxes.apiKeySecret.key | quote }}
+{{- range $key := list "bucket" "refreshSeconds" "maxFileBytes" "maxSkillBytes" "maxSkills" "maxBundleBytes" }}
+            - name: ASH_SKILLS__{{ $key | upper }}
+              value: {{ index $.Values.skills $key | quote }}
+{{- end }}
+{{- end }}
+            {{- range $key, $value := .Values.agentServices.limits }}
+            - name: ASH_AGENTSERVICES__{{ $key | upper }}
+              value: {{ $value | quote }}
+            {{- end }}
+            {{- range $key, $value := .Values.ticketTool }}
+            - name: ASH_TICKETTOOL__{{ $key | upper }}
+              value: {{ $value | quote }}
+            {{- end }}
+            - name: ASH_OPERATOR__GLOBALAGENTNAMESPACE
+              value: {{ .Values.env.ashOperatorGlobalAgentNamespace | quote }}
+            # Resource editing (design §19.9): gitopsOnly shows YAML only; allowed writes Ash's resources.
+            - name: ASH_RESOURCEEDITING__UPDATERESOURCES
+              value: {{ .Values.resourceEditing.updateResources | quote }}
+            - name: ASH_ACCESS__UPDATEROLES
+              value: {{ .Values.access.updateRoles | quote }}
+{{- with .Values.access.publicUrl }}
+            - name: ASH_SECURITY__PUBLICURL
+              value: {{ . | quote }}
+{{- end }}
+            # Usage rollups and the price table live in the operator's own namespace.
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+{{- with .Values.metrics.otlpEndpoint }}
+            - name: ASH_OTEL__OTLPENDPOINT
+              value: {{ . | quote }}
+            - name: ASH_OTEL__OTLPPROTOCOL
+              value: {{ $.Values.metrics.otlpProtocol | quote }}
+            - name: ASH_OTEL__ENABLELOGSEXPORTER
+              value: {{ $.Values.metrics.logs | quote }}
+{{- end }}
+{{- with .Values.agentTelemetry.otlpEndpoint }}
+            - name: ASH_TELEMETRY__AGENTOTLPENDPOINT
+              value: {{ . | quote }}
+            - name: ASH_TELEMETRY__AGENTOTLPPROTOCOL
+              value: {{ $.Values.agentTelemetry.otlpProtocol | quote }}
+{{- end }}
+{{- range $key, $value := .Values.sessions.uploads }}
+            - name: ASH_SESSIONS__UPLOADS__{{ $key | upper }}
+              value: {{ $value | int | quote }}
+{{- end }}
+{{- with .Values.sessions.setupImage }}
+            - name: ASH_SESSIONS__SETUPIMAGE
+              value: {{ . | quote }}
+{{- end }}
+{{- range $key := list "enabled" "allowBoardSessionsForAdmins" "tokenLifetimeHours" }}
+            - name: ASH_EDITOR__{{ $key | upper }}
+              value: {{ index $.Values.editor $key | quote }}
+{{- end }}
+{{- range $key, $value := .Values.editor.tunnel }}
+            - name: ASH_EDITOR__TUNNEL__{{ $key | upper }}
+              value: {{ $value | quote }}
+{{- end }}
+            - name: ASH_EDITOR__SERVER
+              value: {{ .Values.editor.server | default (ternary (printf "https://%s" .Values.ingress.host) "" (ne .Values.ingress.host "")) | quote }}
+{{- range $kind, $resources := .Values.editor.resources }}
+{{- range $key, $quantity := $resources }}
+            - name: ASH_EDITOR__{{ $kind | upper }}__{{ $key }}
+              value: {{ $quantity | quote }}
+{{- end }}
+{{- end }}
+            - name: ASH_SESSIONS__PODACCESS
+              value: {{ .Values.sessions.podAccess | quote }}
+            - name: ASH_SESSIONS__RUNNERPROBESECONDS
+              value: {{ .Values.sessions.runnerProbeSeconds | quote }}
+            - name: ASH_SESSIONS__RETAINFINISHEDMINUTES
+              value: {{ .Values.sessions.retainFinishedMinutes | quote }}
+            - name: ASH_SESSIONS__MAXJOBSECONDS
+              value: {{ .Values.sessions.maxJobSeconds | quote }}
+            - name: ASH_SESSIONS__LOGINTIMEOUTMINUTES
+              value: {{ .Values.sessions.loginTimeoutMinutes | quote }}
+            - name: ASH_PUSH__ENABLED
+              value: {{ .Values.push.enabled | quote }}
+{{- with .Values.push.subject }}
+            - name: ASH_PUSH__SUBJECT
+              value: {{ . | quote }}
+{{- end }}
+            - name: ASH_PUSH__NOTIFYONIDLE
+              value: {{ .Values.push.notifyOnIdle | quote }}
+            - name: ASH_ANALYTICS__PRICES__FEED__ENABLED
+              value: {{ .Values.analytics.prices.feed.enabled | quote }}
+            - name: ASH_ANALYTICS__PRICES__FEED__URL
+              value: {{ .Values.analytics.prices.feed.url | quote }}
+            - name: ASH_ANALYTICS__PRICES__FEED__INTERVALHOURS
+              value: {{ .Values.analytics.prices.feed.intervalHours | quote }}
+            - name: ASH_ANALYTICS__ENABLED
+              value: {{ .Values.analytics.enabled | quote }}
+            - name: ASH_ANALYTICS__RETAINMONTHS
+              value: {{ .Values.analytics.retainMonths | quote }}
+            - name: ASH_ANALYTICS__MAXROWSPERDAY
+              value: {{ .Values.analytics.maxRowsPerDay | quote }}
+            - name: ASH_ANALYTICS__FLUSHSECONDS
+              value: {{ .Values.analytics.flushSeconds | quote }}
+            - name: ASH_ANALYTICS__PRICESCONFIGMAP
+              value: {{ .Values.modelPrices.configMapName | quote }}
+{{- if .Values.boxes.enabled }}
+            - name: ASH_BOXES__ENABLED
+              value: "true"
+            - name: ASH_BOXES__ENDPOINT
+              value: {{ required "boxes.endpoint is required when boxes.enabled is true" .Values.boxes.endpoint | quote }}
+{{- with .Values.boxes.podEndpoint }}
+            - name: ASH_BOXES__PODENDPOINT
+              value: {{ . | quote }}
+{{- end }}
+            - name: ASH_BOXES__BUCKET
+              value: {{ .Values.boxes.bucket | quote }}
+            - name: ASH_BOXES__CREDENTIALSSECRET
+              value: {{ .Values.boxes.credentialsSecret | quote }}
+            # The only place the Boxes key exists outside Boxes. Optional, so a missing
+            # Secret is reported on the Config page instead of stopping the operator.
+            - name: ASH_BOXES__ACCESSKEYID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.boxes.credentialsSecret | quote }}
+                  key: accessKeyId
+                  optional: true
+            - name: ASH_BOXES__SECRETACCESSKEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.boxes.credentialsSecret | quote }}
+                  key: secretAccessKey
+                  optional: true
+            - name: ASH_DELEGATION__ENABLED
+              value: {{ .Values.delegation.enabled | quote }}
+            - name: ASH_DELEGATION__MAXCHILDPODSPERROOT
+              value: {{ .Values.delegation.maxChildPodsPerRoot | quote }}
+            - name: ASH_DELEGATION__MAXCHILDPODS
+              value: {{ .Values.delegation.maxChildPods | quote }}
+{{- end }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.probes.readiness.path }}
+              port: http
+            initialDelaySeconds: {{ .Values.probes.readiness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.probes.liveness.path }}
+              port: http
+            initialDelaySeconds: {{ .Values.probes.liveness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
+          volumeMounts:
+            - name: github-config
+              mountPath: /secrets/ash/config.json
+              subPath: config.json
+              readOnly: true
+{{- if .Values.sessions.adhoc.enabled }}
+            - name: adhoc-config
+              mountPath: /config/ash/adhoc.json
+              subPath: adhoc.json
+              readOnly: true
+            # The operator's client key and the server CA's key: never in an agent pod.
+            - name: adhoc-tls
+              mountPath: /secrets/adhoc-tls
+              readOnly: true
+{{- end }}
+{{- with .Values.resources }}
+          resources:
+{{- toYaml . | nindent 12 }}
+{{- end }}
+      volumes:
+        - name: github-config
+          secret:
+            secretName: {{ .Values.githubSecret.name }}
+{{- if .Values.sessions.adhoc.enabled }}
+        - name: adhoc-config
+          configMap:
+            name: {{ include "ash-operator.fullname" . }}-adhoc
+        - name: adhoc-tls
+          secret:
+            secretName: {{ include "ash-operator.adhocTlsSecret" . }}
+            # Root and the pod's fsGroup, nobody else: the operator is not root and reads the keys as that group.
+            defaultMode: 0440
+{{- end }}
+{{- with .Values.nodeSelector }}
+      nodeSelector:
+{{- toYaml . | nindent 8 }}
+{{- end }}
+{{- with .Values.affinity }}
+      affinity:
+{{- toYaml . | nindent 8 }}
+{{- end }}
+{{- with .Values.tolerations }}
+      tolerations:
+{{- toYaml . | nindent 8 }}
+{{- end }}

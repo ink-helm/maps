@@ -1,0 +1,58 @@
+{{- $adhoc := .Values.sessions.adhoc }}
+{{- if $adhoc.enabled }}
+{{- if not $adhoc.agents }}
+{{- fail "sessions.adhoc.agents must list at least one Agent when sessions.adhoc.enabled is true" }}
+{{- end }}
+{{- if not $adhoc.images }}
+{{- fail "sessions.adhoc.images must list the trusted agent images when sessions.adhoc.enabled is true" }}
+{{- end }}
+{{- if eq .Values.sessions.podAccess "apiProxy" }}
+{{- fail "sessions.adhoc.enabled needs sessions.podAccess auto or podIp: the API-server proxy cannot present the operator's client certificate" }}
+{{- end }}
+# What ad-hoc sessions may be built from. Read once at startup as section Sessions:Adhoc.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "ash-operator.fullname" . }}-adhoc
+  labels:
+    app.kubernetes.io/name: {{ include "ash-operator.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+data:
+  adhoc.json: |
+{{- $settings := dict "Enabled" true "RepoEnabled" $adhoc.repoEnabled "Agents" $adhoc.agents "Images" $adhoc.images "MaxRoots" $adhoc.maxRoots "MaxChildPods" $adhoc.maxChildPods "CreateAttempts" $adhoc.createAttempts "CreateWindowMinutes" $adhoc.createWindowMinutes "DeviceStarts" $adhoc.deviceStarts "DeviceWindowMinutes" $adhoc.deviceWindowMinutes "IdleSeconds" $adhoc.idleSeconds "Root" $adhoc.root "Child" $adhoc.child "Helper" $adhoc.helper "AgentUid" $adhoc.agentUid "HelperUid" $adhoc.helperUid "ExchangeGid" $adhoc.exchangeGid }}
+{{- dict "Sessions" (dict "Adhoc" $settings) | toPrettyJson | nindent 4 }}
+{{- if $adhoc.tls.create }}
+{{- $name := include "ash-operator.adhocTlsSecret" . }}
+{{- $existing := lookup "v1" "Secret" .Release.Namespace $name }}
+---
+# Two CAs and the operator's client certificate, made once and kept on upgrade. The
+# server CA signs one certificate per ad-hoc Job and container; the client CA signs
+# the operator's certificate and nothing else, and is the only CA an ad-hoc pod
+# trusts a caller from. Mounted in the operator only.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  labels:
+    app.kubernetes.io/name: {{ include "ash-operator.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: Opaque
+data:
+{{- if and $existing $existing.data }}
+{{- range $key, $value := $existing.data }}
+  {{ $key }}: {{ $value }}
+{{- end }}
+{{- else }}
+{{- $serverCa := genCA "ash-adhoc-server-ca" 3650 }}
+{{- $clientCa := genCA "ash-adhoc-client-ca" 3650 }}
+{{- $client := genSignedCert "ash-operator" nil nil 3650 $clientCa }}
+  server-ca.crt: {{ $serverCa.Cert | b64enc }}
+  server-ca.key: {{ $serverCa.Key | b64enc }}
+  client-ca.crt: {{ $clientCa.Cert | b64enc }}
+  client.crt: {{ $client.Cert | b64enc }}
+  client.key: {{ $client.Key | b64enc }}
+{{- end }}
+{{- end }}
+{{- end }}

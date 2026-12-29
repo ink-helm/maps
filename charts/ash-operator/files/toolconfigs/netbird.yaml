@@ -1,0 +1,22 @@
+apiVersion: ash.inklogic.tech/v1
+kind: ToolConfig
+metadata:
+  name: netbird
+  namespace: __NAMESPACE__
+  labels:
+    ash.inklogic.tech/managed-by: ash
+spec:
+  type: netbird
+  icon: network
+  description: Joins the agent to a NetBird network (environment only).
+  style: env
+  params:
+    type: object
+    items:
+      - { key: setupKey, isPassword: true, optional: false, description: The NetBird setup key for authenticating the agent node. }
+      - { key: managementUrl, optional: true, description: Custom NetBird management server URL (defaults to NetBird cloud). }
+      - { key: hostname, optional: true, description: Optional custom peer hostname. }
+  env:
+    - { name: NB_SETUP_KEY, template: "{{setupKey}}" }
+    - { name: NB_MANAGEMENT_URL, template: "{{#if managementUrl}}{{managementUrl}}{{else}}https://api.netbird.io{{/if}}" }
+    - { name: NB_HOSTNAME, template: "{{hostname}}" }

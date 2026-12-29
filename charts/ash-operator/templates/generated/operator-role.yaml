@@ -1,0 +1,256 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "ash-operator.fullname" . }}
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - configmaps
+  verbs:
+  - get
+  - list
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - ""
+  resources:
+  - events
+  verbs:
+  - get
+  - list
+  - create
+  - update
+- apiGroups:
+  - ""
+  resources:
+  - pods
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - delete
+- apiGroups:
+  - ""
+  nonResourceURLs: []
+  resources:
+  - pods/log
+  verbs:
+  - get
+- apiGroups:
+  - ""
+  nonResourceURLs: []
+  resources:
+  - pods/proxy
+  verbs:
+  - get
+  - create
+- apiGroups:
+  - ""
+  resources:
+  - pods/status
+  verbs:
+  - get
+  - update
+  - patch
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  verbs:
+  - get
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - ""
+  resources:
+  - services
+  verbs:
+  - get
+  - list
+  - create
+  - delete
+- apiGroups:
+  - ""
+  resources:
+  - services/status
+  verbs:
+  - get
+  - update
+  - patch
+- apiGroups:
+  - ash.inklogic.tech
+  resources:
+  - agents
+  - agentservices
+  - aiharnesses
+  - budgetpolicies
+  - budgets
+  - connections
+  - projects
+  - repos
+  - roleassignments
+  - schedules
+  - toolconfigs
+  - tools
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - ash.inklogic.tech
+  resources:
+  - agents/status
+  verbs:
+  - get
+  - update
+  - patch
+- apiGroups:
+  - ash.inklogic.tech
+  resources:
+  - aiharnesses/status
+  verbs:
+  - get
+  - update
+  - patch
+- apiGroups:
+  - ash.inklogic.tech
+  resources:
+  - budgetpolicies/status
+  verbs:
+  - get
+  - update
+  - patch
+- apiGroups:
+  - ash.inklogic.tech
+  resources:
+  - budgets/status
+  verbs:
+  - get
+  - update
+  - patch
+- apiGroups:
+  - ash.inklogic.tech
+  nonResourceURLs: []
+  resources:
+  - connections/status
+  - projects/status
+  - repos/status
+  - schedules/status
+  - aiharnesses/status
+  - agents/status
+  - tools/status
+  - toolconfigs/status
+  verbs:
+  - get
+  - update
+  - patch
+- apiGroups:
+  - ash.inklogic.tech
+  resources:
+  - connections/status
+  verbs:
+  - get
+  - update
+  - patch
+- apiGroups:
+  - ash.inklogic.tech
+  resources:
+  - projects/status
+  verbs:
+  - get
+  - update
+  - patch
+- apiGroups:
+  - ash.inklogic.tech
+  resources:
+  - repos/status
+  verbs:
+  - get
+  - update
+  - patch
+- apiGroups:
+  - ash.inklogic.tech
+  resources:
+  - roleassignments/status
+  verbs:
+  - get
+  - update
+  - patch
+- apiGroups:
+  - ash.inklogic.tech
+  resources:
+  - schedules/status
+  verbs:
+  - get
+  - update
+  - patch
+- apiGroups:
+  - ash.inklogic.tech
+  resources:
+  - toolconfigs/status
+  verbs:
+  - get
+  - update
+  - patch
+- apiGroups:
+  - ash.inklogic.tech
+  resources:
+  - tools/status
+  verbs:
+  - get
+  - update
+  - patch
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - patch
+  - delete
+- apiGroups:
+  - batch
+  resources:
+  - jobs/status
+  verbs:
+  - get
+  - update
+  - patch
+- apiGroups:
+  - coordination.k8s.io
+  resources:
+  - leases
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - metrics.k8s.io
+  nonResourceURLs: []
+  resources:
+  - pods
+  verbs:
+  - get
+  - list
+- apiGroups:
+  - networking.k8s.io
+  resources:
+  - networkpolicies
+  verbs:
+  - get
+  - list
+  - create
+  - delete

@@ -1,0 +1,79 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: connections.ash.inklogic.tech
+spec:
+  conversion:
+    strategy: None
+  group: ash.inklogic.tech
+  names:
+    kind: Connection
+    listKind: ConnectionList
+    plural: connections
+    singular: connection
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          spec:
+            properties:
+              caBundle:
+                description: PEM certificates of the authority that signed the server's certificate, when it is not a public one.
+                nullable: true
+                type: string
+              edition:
+                type: string
+              login:
+                nullable: true
+                properties:
+                  allow:
+                    items:
+                      type: string
+                    type: array
+                type: object
+              repoField:
+                nullable: true
+                type: string
+              secretRef:
+                nullable: true
+                properties:
+                  name:
+                    type: string
+                required:
+                - name
+                type: object
+              type:
+                type: string
+              url:
+                nullable: true
+                type: string
+              uses:
+                items:
+                  type: string
+                nullable: true
+                type: array
+            required:
+            - type
+            type: object
+          status:
+            properties:
+              checkedAt:
+                format: date-time
+                nullable: true
+                type: string
+              problems:
+                items:
+                  type: string
+                type: array
+              state:
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

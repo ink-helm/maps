@@ -1,0 +1,10 @@
+{{- range $name, $spec := .Values.connections }}
+---
+apiVersion: ash.inklogic.tech/v1
+kind: Connection
+metadata:
+  name: {{ $name | quote }}
+  namespace: {{ $.Values.env.ashOperatorGlobalAgentNamespace | quote }}
+spec:
+  {{- toYaml $spec | nindent 2 }}
+{{- end }}

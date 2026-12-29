@@ -1,0 +1,132 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: toolconfigs.ash.inklogic.tech
+spec:
+  conversion:
+    strategy: None
+  group: ash.inklogic.tech
+  names:
+    kind: ToolConfig
+    listKind: ToolConfigList
+    plural: toolconfigs
+    singular: toolconfig
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          spec:
+            properties:
+              description:
+                description: What this tool sets up, one sentence. Shown on the dashboard's tool cards.
+                nullable: true
+                type: string
+              env:
+                items:
+                  properties:
+                    name:
+                      pattern: ^[A-Za-z_][A-Za-z0-9_]*$
+                      type: string
+                    template:
+                      type: string
+                  required:
+                  - name
+                  - template
+                  type: object
+                type: array
+              file:
+                nullable: true
+                properties:
+                  escape:
+                    description: 'xml | none. Default: xml for an XML template, else none.'
+                    nullable: true
+                    pattern: ^(xml|none)?$
+                    type: string
+                  location:
+                    type: string
+                  template:
+                    type: string
+                required:
+                - location
+                - template
+                type: object
+              githubCredential:
+                type: boolean
+              icon:
+                description: 'One short icon word for the dashboard: package, network, globe, cube, key, terminal, file.'
+                nullable: true
+                type: string
+              params:
+                properties:
+                  items:
+                    items:
+                      properties:
+                        description:
+                          description: Shown under the field in the dashboard's Tool form.
+                          nullable: true
+                          type: string
+                        isPassword:
+                          type: boolean
+                        key:
+                          pattern: ^[A-Za-z_][A-Za-z0-9_]{0,62}$
+                          type: string
+                        optional:
+                          type: boolean
+                      required:
+                      - key
+                      type: object
+                    type: array
+                  type:
+                    description: array | object.
+                    pattern: ^(array|object)$
+                    type: string
+                type: object
+              style:
+                description: file | env | both.
+                pattern: ^(file|env|both)$
+                type: string
+              type:
+                pattern: ^[a-z0-9][a-z0-9-]{0,62}$
+                type: string
+            required:
+            - params
+            - type
+            type: object
+          status:
+            properties:
+              avatar:
+                nullable: true
+                type: string
+              checkedAt:
+                format: date-time
+                nullable: true
+                type: string
+              conditions:
+                items:
+                  properties:
+                    message:
+                      nullable: true
+                      type: string
+                    reason:
+                      nullable: true
+                      type: string
+                    severity:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  type: object
+                type: array
+              state:
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

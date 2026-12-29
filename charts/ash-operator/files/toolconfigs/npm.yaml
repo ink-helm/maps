@@ -1,0 +1,28 @@
+apiVersion: ash.inklogic.tech/v1
+kind: ToolConfig
+metadata:
+  name: npm
+  namespace: __NAMESPACE__
+  labels:
+    ash.inklogic.tech/managed-by: ash
+spec:
+  type: npm
+  icon: package
+  description: npm registries, optionally per scope, with auth tokens (~/.npmrc).
+  style: file
+  params:
+    type: array
+    items:
+      - { key: registry, optional: false, description: "The registry URL, e.g. https://npm.pkg.github.com/" }
+      - { key: scope, optional: true, description: "A scope such as @my-org; empty sets the default registry." }
+      - { key: token, isPassword: true, optional: true, description: The auth token for this registry. }
+  file:
+    location: ~/.npmrc
+    escape: none
+    template: |
+      {{#each params}}
+      {{#if scope}}{{scope}}:registry={{registry}}{{else}}registry={{registry}}{{/if}}
+      {{#if token}}
+      //{{trimScheme registry}}:_authToken={{token}}
+      {{/if}}
+      {{/each}}
