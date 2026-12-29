@@ -1,0 +1,134 @@
+{{- if and .Values.operators.kubernetes.enabled (eq .Values.clusterRole "control") }}
+{{- if not (semverCompare ">=1.30-0" .Capabilities.KubeVersion.Version) }}{{ fail "lab-kubernetes on control requires Kubernetes 1.30 or newer. Older versions cannot limit the RoleBindings that it may create." }}{{ end }}
+# Rancher refuses a cluster or project role binding that grants more than its writer holds in the namespace of that
+# cluster ("local", "c-m-..."). There is no "bind" exception. lab-kubernetes therefore binds itself to the role below, in
+# those namespaces only (RancherDelegation). They hold Rancher's own objects and no workloads.
+---
+# The rights of ink-devops, ink-ops and ink-cluster-ops together. The Kubernetes role "view" is part of ink-ops, and
+# the first selector follows it when a CRD adds rights to it.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: lab-kubernetes-rancher-delegate
+  labels:
+    {{- include "lab-operators.labels" . | nindent 4 }}
+    app.kubernetes.io/name: lab-kubernetes
+aggregationRule:
+  clusterRoleSelectors:
+    - matchLabels: {rbac.authorization.k8s.io/aggregate-to-view: "true"}
+    - matchLabels: {lab.inklogic.tech/aggregate-to-rancher-delegate: "true"}
+---
+# Read from the built-in role templates of Rancher v2.15.2. Bound to nobody by itself.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: lab-kubernetes-rancher-delegate-rules
+  labels:
+    {{- include "lab-operators.labels" . | nindent 4 }}
+    app.kubernetes.io/name: lab-kubernetes
+    lab.inklogic.tech/aggregate-to-rancher-delegate: "true"
+rules:
+  # ink-devops: configmaps-manage, persistentvolumeclaims-manage, secrets-manage, serviceaccounts-manage, services-manage
+  - apiGroups: [""]
+    resources: [configmaps, persistentvolumeclaims, secrets, serviceaccounts, services, services/proxy, endpoints]
+    verbs: ["*"]
+  # ink-devops: workloads-manage
+  - apiGroups: [""]
+    resources: [pods, pods/attach, pods/exec, pods/portforward, pods/proxy, replicationcontrollers, replicationcontrollers/scale]
+    verbs: [get, list, watch, create, delete, deletecollection, patch, update]
+  - apiGroups: [apps]
+    resources: [daemonsets, deployments, deployments/scale, deployments/rollback, replicasets, replicasets/scale, statefulsets, statefulsets/scale]
+    verbs: [get, list, watch, create, delete, deletecollection, patch, update]
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: [get, list, watch, create, delete, deletecollection, patch, update]
+  - apiGroups: [batch]
+    resources: [cronjobs, jobs]
+    verbs: [get, list, watch, create, delete, deletecollection, patch, update]
+  - apiGroups: [""]
+    resources: [limitranges, pods/log, pods/status, replicationcontrollers/status, resourcequotas, resourcequotas/status, bindings]
+    verbs: [get, list, watch]
+  # ink-ops: ingress-view, project-monitoring-readonly, projectroletemplatebindings-view
+  - apiGroups: [extensions, networking.k8s.io]
+    resources: [ingresses]
+    verbs: [get, list, watch]
+  - apiGroups: [monitoring.cattle.io]
+    resources: [prometheus]
+    verbs: [view]
+  - apiGroups: [management.cattle.io]
+    resources: [projectroletemplatebindings]
+    verbs: [get, list, watch]
+  # ink-ops and ink-cluster-ops: nodes-view, navlinks-view and cluster-member
+  - apiGroups: [""]
+    resources: [nodes, persistentvolumes]
+    verbs: [get, list, watch]
+  - apiGroups: [storage.k8s.io]
+    resources: [storageclasses]
+    verbs: [get, list, watch]
+  - apiGroups: [apiregistration.k8s.io]
+    resources: [apiservices]
+    verbs: [get, list, watch]
+  - apiGroups: [metrics.k8s.io]
+    resources: [nodes, nodemetrics]
+    verbs: [get, list, watch]
+  - apiGroups: [ui.cattle.io]
+    resources: [navlinks]
+    verbs: [get, list, watch]
+  - apiGroups: [catalog.cattle.io]
+    resources: [clusterrepos]
+    verbs: [get, list, watch]
+  - apiGroups: [management.cattle.io]
+    resources: [nodes, nodepools, clustermonitorgraphs, clusterevents, clusterroletemplatebindings]
+    verbs: [get, list, watch]
+  - apiGroups: [management.cattle.io]
+    resources: [projects]
+    verbs: [create]
+  - apiGroups: [management.cattle.io]
+    resources: [clusters]
+    resourceNames: [local]
+    verbs: [get]
+  - apiGroups: [cluster.x-k8s.io]
+    resources: [machines, machinedeployments]
+    verbs: [get, watch]
+  - apiGroups: [rke-machine-config.cattle.io, rke-machine.cattle.io]
+    resources: ["*"]
+    verbs: [get, watch]
+---
+# "create" on RoleBindings cannot be limited to names or namespaces with RBAC, so this does it. Without it the
+# operator could bind itself the same rights in any namespace. A name alone does not make a namespace Rancher's. Like
+# that namespace itself, the binding must be owned by the Rancher cluster with its name. Admission cannot look that
+# cluster up, but Kubernetes removes an object whose owner does not exist or has another uid.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: {name: lab-kubernetes-rancher-delegation}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["rbac.authorization.k8s.io"]
+      apiVersions: ["*"]
+      operations: [CREATE, UPDATE]
+      resources: [rolebindings]
+  matchConditions:
+  - name: lab-kubernetes
+    expression: request.userInfo.username == 'system:serviceaccount:{{ .Values.namespace }}:lab-kubernetes'
+  validations:
+  - expression: >-
+      request.namespace.matches('^(local|c-(m-)?[a-z0-9]+)$') &&
+      object.roleRef.kind == 'ClusterRole' &&
+      ((object.metadata.name == 'lab-kubernetes-rancher-delegate' && object.roleRef.name == 'lab-kubernetes-rancher-delegate') ||
+       (object.metadata.name == 'lab-kubernetes-rancher-owner' && object.roleRef.name == 'cluster-admin')) &&
+      has(object.metadata.ownerReferences) && object.metadata.ownerReferences.size() == 1 &&
+      object.metadata.ownerReferences.all(o, o.apiVersion == 'management.cattle.io/v3' && o.kind == 'Cluster' &&
+        o.name == request.namespace) &&
+      object.subjects.all(s, s.kind == 'ServiceAccount' && s.name == 'lab-kubernetes' &&
+        s.namespace == '{{ .Values.namespace }}')
+    message: lab-kubernetes may only bind itself, in the namespace of a Rancher cluster
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: {name: lab-kubernetes-rancher-delegation}
+spec:
+  policyName: lab-kubernetes-rancher-delegation
+  validationActions: [Deny]
+{{- end }}

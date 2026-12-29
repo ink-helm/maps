@@ -100,6 +100,12 @@ rules:
     resources: ["projects"]
     verbs: ["list", "create", "patch"]
 
+  # Put the namespaces of organizations, teams, clouds and accounts in their Rancher project
+  # (LocalNamespaceReconciliation). Rancher's webhook asks for exactly this verb when field.cattle.io/projectId changes
+  - apiGroups: ["management.cattle.io"]
+    resources: ["projects"]
+    verbs: ["manage-namespaces"]
+
   # Rancher projects — delete for account cleanup (AccountController.ReconcileDeletedAsync)
   - apiGroups: ["management.cattle.io"]
     resources: ["projects"]
@@ -113,7 +119,14 @@ rules:
   # Rancher role templates — bootstrap and drift correction (RancherRoleTemplateApplicator)
   - apiGroups: ["management.cattle.io"]
     resources: ["roletemplates"]
-    verbs: ["get", "create", "update"]
+    resourceNames: [ink-devops, ink-ops, ink-firefighter, ink-internal, ink-bot, ink-cluster-ops, ink-cluster-devops]
+    verbs: ["get", "update"]
+
+  # create cannot be limited to names. Rancher's webhook asks for "escalate" on every role template, so no name works
+  # there either. Without it, Lab would have to hold every right in the templates on the whole cluster.
+  - apiGroups: ["management.cattle.io"]
+    resources: ["roletemplates"]
+    verbs: ["create", "escalate"]
 
   # Rancher Fleet workspaces — idempotent bootstrap (FleetWorkspaceService;
   # list/watch also required for GlobalRole escalation in FleetWorkspaceGlobalRoleApplicator)
@@ -125,6 +138,28 @@ rules:
   - apiGroups: ["management.cattle.io"]
     resources: ["clusterroletemplatebindings"]
     verbs: ["list", "create", "delete"]
+
+  {{- if eq .Values.clusterRole "control" }}
+  # This operator's own RoleBinding in each Rancher cluster namespace (RancherDelegation). rancher-delegation.yaml says
+  # why, and limits create to those namespaces.
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["rolebindings"]
+    verbs: ["create"]
+
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["rolebindings"]
+    resourceNames: ["lab-kubernetes-rancher-owner"]
+    verbs: ["delete"]
+
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["clusterroles"]
+    resourceNames:
+      - lab-kubernetes-rancher-delegate
+      {{- if .Values.operators.kubernetes.rancher.ownerDelegation }}
+      - cluster-admin
+      {{- end }}
+    verbs: ["bind"]
+  {{- end }}
 
   # Rancher management clusters — discovery for deployment-target filtering (RancherClusterCatalog)
   - apiGroups: ["management.cattle.io"]

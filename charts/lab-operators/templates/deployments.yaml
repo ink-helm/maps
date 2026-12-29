@@ -54,6 +54,10 @@ spec:
             - name: LAB_REPOSITORY_CLEANUP_IMAGE
               value: "{{ .Values.operators.kubernetes.image }}:{{ .Values.operators.kubernetes.tag }}"
             {{- end }}
+            {{- if and (eq .Values.clusterRole "control") .Values.operators.kubernetes.rancher.ownerDelegation }}
+            - name: LAB_RANCHER_OWNER_DELEGATION
+              value: "true"
+            {{- end }}
             {{- if .Values.operators.kubernetes.applyExistingDrift }}
             - name: Application__ApplyExistingDrift
               value: "true"

@@ -93,6 +93,12 @@ operators:
     # Upgrading does not restart running Deployments: differences from their desired YAML are listed on the shadow and
     # applied at the next change to that Application. true applies them all at once (Application__ApplyExistingDrift).
     applyExistingDrift: false
+    rancher:
+      # Control only. true lets Lab make the platform teams of the primary organization owner of Rancher clusters
+      # (ink-cluster-devops). Rancher only accepts that from an owner, so lab-kubernetes then gets cluster-admin in the
+      # namespace of every Rancher cluster on control. false: they get what other teams get, and an administrator
+      # assigns cluster owners in Rancher.
+      ownerDelegation: false
     # Selectors for the NetworkPolicies built from Ingress and Egress, rendered as NetworkPolicy__<key>. The defaults
     # fit a standard kube-dns, Kuma in kuma-system and gateways in lab-gateways. Change them before the first
     # Egress if your cluster differs.
