@@ -162,6 +162,14 @@ spec:
               value: {{ .Values.sessions.maxJobSeconds | quote }}
             - name: ASH_SESSIONS__LOGINTIMEOUTMINUTES
               value: {{ .Values.sessions.loginTimeoutMinutes | quote }}
+{{- $scheduling := .Values.sessions.scheduling | default dict }}
+{{- $resources := .Values.sessions.resources | default dict }}
+{{- $spread := true }}
+{{- if hasKey $scheduling "spread" }}{{- $spread = $scheduling.spread }}{{- end }}
+{{- $podRules := dict "spread" $spread "nodeSelector" ($scheduling.nodeSelector | default dict) "tolerations" ($scheduling.tolerations | default list) "affinity" ($scheduling.affinity | default dict) "resources" (dict "requests" ($resources.requests | default dict) "limits" ($resources.limits | default dict)) }}
+            # sessions.scheduling and sessions.resources: the rules of the pods Ash starts for agents.
+            - name: ASH_SESSIONS__PODRULES
+              value: {{ toJson $podRules | quote }}
             - name: ASH_PUSH__ENABLED
               value: {{ .Values.push.enabled | quote }}
 {{- with .Values.push.subject }}

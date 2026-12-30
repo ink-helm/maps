@@ -6,8 +6,8 @@ description: 'Custom Resource Definitions (CRDs) for the Ash operator. Contains 
 
   '
 type: application
-version: 2026.12.657
-appVersion: "2249d29"
+version: 2026.12.674
+appVersion: "e2f49eb"
 keywords:
 - ash
 - operator
@@ -21,5 +21,5 @@ maintainers:
   url: https://github.com/ink-logic
 annotations:
   artifacthub.io/category: integration-delivery
-  ash.inklogic.tech/source-commit: 2249d2969e1f4376615a4cdc39797c9c1ba91369
-  ash.inklogic.tech/source-commit-short: 2249d29
+  ash.inklogic.tech/source-commit: e2f49ebfc11801063db1939d222f30e52a3ae962
+  ash.inklogic.tech/source-commit-short: e2f49eb

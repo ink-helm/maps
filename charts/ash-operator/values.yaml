@@ -162,6 +162,37 @@ sessions:
   maxJobSeconds: 14400        # activeDeadlineSeconds of agent Jobs
   loginTimeoutMinutes: 15     # a setup pod lives at most this long
 
+  # Which machines the pods Ash starts for agents may use: ticket and ad-hoc sessions,
+  # pod sub-agents, login and quota pods, and agent services. The operator's own pod
+  # follows the top-level nodeSelector, tolerations and affinity instead. A change
+  # applies to new pods. Running pods are not moved.
+  scheduling:
+    # Prefer the machine with the fewest agent pods. It is a preference
+    # (topologySpreadConstraints with maxSkew 1 over kubernetes.io/hostname and
+    # ScheduleAnyway), so a cluster with one machine works too. Kubernetes counts the
+    # pods with the label ash.inklogic.tech/managed-by: ash in the same namespace.
+    # Service pods do not have that label: they are spread, but not counted.
+    spread: true
+    nodeSelector: {}          # labels a machine must have, e.g. { kubernetes.io/arch: arm64 }
+    tolerations: []
+    affinity: {}              # a Kubernetes affinity, e.g. to keep sessions off one machine:
+    #   nodeAffinity:
+    #     requiredDuringSchedulingIgnoredDuringExecution:
+    #       nodeSelectorTerms:
+    #         - matchExpressions:
+    #             - { key: kubernetes.io/hostname, operator: NotIn, values: [control-01] }
+
+  # The agent container of a ticket session. The scheduler places a pod by its requests,
+  # so without them a busy machine looks empty. Set a request to null to leave it out. A
+  # request above its limit is lowered to the limit. There is no limit by default.
+  # Ad-hoc sessions have sessions.adhoc.root, pod sub-agents spec.delegation.pod of the
+  # Agent, services their AgentService. Login and quota pods ask for nothing here.
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits: {}                # e.g. { cpu: "4", memory: 8Gi }
+
   # ── Ad-hoc user sessions ───────────────────────────────────────────────────
   #
   # A signed-in user starts a session from the dashboard, without an issue. It is
@@ -410,6 +441,7 @@ probes:
     timeoutSeconds: 2
     failureThreshold: 3
 
+# The operator's own pod only. For the pods of agents see sessions.scheduling.
 nodeSelector: {}
 tolerations: []
 affinity: {}

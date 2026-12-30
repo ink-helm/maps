@@ -1,6 +1,13 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
+  "definitions": {
+    "quantities": {
+      "type": "object",
+      "propertyNames": { "enum": ["cpu", "memory", "ephemeral-storage"] },
+      "additionalProperties": { "type": ["string", "number"], "pattern": "^([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][0-9]+|m|k|[MGTPE]|[KMGTPE]i)?$", "minimum": 0 }
+    }
+  },
   "properties": {
     "access": {
       "type": "object", "additionalProperties": false, "required": ["updateRoles"],
@@ -26,6 +33,34 @@
           "secretRef": { "type": "object", "properties": { "name": { "type": "string" } }, "required": ["name"], "additionalProperties": false },
           "login": { "type": "object", "properties": { "allow": { "type": "array", "items": { "type": "string" } } }, "additionalProperties": false },
           "repoField": { "type": "string" }
+        }
+      }
+    },
+    "sessions": {
+      "type": "object",
+      "properties": {
+        "scheduling": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "spread": { "type": "boolean" },
+            "nodeSelector": { "type": "object", "additionalProperties": { "type": "string" } },
+            "tolerations": { "type": "array", "items": { "type": "object" } },
+            "affinity": {
+              "type": "object", "additionalProperties": false,
+              "properties": {
+                "nodeAffinity": { "type": "object" },
+                "podAffinity": { "type": "object" },
+                "podAntiAffinity": { "type": "object" }
+              }
+            }
+          }
+        },
+        "resources": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "requests": { "$ref": "#/definitions/quantities" },
+            "limits": { "$ref": "#/definitions/quantities" }
+          }
         }
       }
     },
