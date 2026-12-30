@@ -502,7 +502,7 @@ rules:
 ---
 # ClusterRole for lab-postgres
 # Needs: core Lab CRDs (read-only watch), shared Shadow CRD + postgres.lab.inklogic.tech tech CRDs,
-#        CNPG clusters, secrets, batch/jobs, namespaces.
+#        secrets, batch/jobs, namespaces.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -568,11 +568,6 @@ rules:
   # OperatorRegistration in namespace default (PostgresOperatorBootstrapService)
   - apiGroups: ["lab.inklogic.tech"]
     resources: ["operatorregistrations"]
-    verbs: ["get", "create", "update"]
-
-  # CNPG tech cluster CRD — managed by PostgresClusterController. Never delete: Lab must not delete a Postgres server
-  - apiGroups: ["postgresql.cnpg.io"]
-    resources: ["clusters"]
     verbs: ["get", "create", "update"]
 
   # S3 ObjectStore CRD — read by ObjectStoreResolver
