@@ -7,21 +7,21 @@ description: 'Runtime operator workload for the Ash platform. Deploys the Deploy
 
   '
 type: application
-version: 2026.12.645
-appVersion: "15f1ad6"
+version: 2026.12.657
+appVersion: "2249d29"
 keywords:
 - ash
 - operator
 - kubernetes
 - inklogic
-home: https://github.com/ink-logic/bob
+home: https://github.com/ink-logic/ash
 sources:
-- https://github.com/ink-logic/bob
+- https://github.com/ink-logic/ash
 maintainers:
 - name: ink-logic
   url: https://github.com/ink-logic
 dependencies: []
 annotations:
   artifacthub.io/category: integration-delivery
-  ash.inklogic.tech/source-commit: 15f1ad612079473d950249076e0e6a3a52a9334c
-  ash.inklogic.tech/source-commit-short: 15f1ad6
+  ash.inklogic.tech/source-commit: 2249d2969e1f4376615a4cdc39797c9c1ba91369
+  ash.inklogic.tech/source-commit-short: 2249d29
