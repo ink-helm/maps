@@ -48,6 +48,8 @@ spec:
                 type: integer
               isPrimary:
                 type: boolean
+              requireFirefighterApproval:
+                type: boolean
               requireOwnerSignOff:
                 type: boolean
               teamNames:
