@@ -5,8 +5,8 @@ metadata:
   name: postgres
   namespace: {{ .Values.env.ashOperatorGlobalAgentNamespace }}
 spec:
-  displayName: Postgres 17
-  image: postgres:17.6-bookworm
+  displayName: Postgres 19
+  image: postgres:19.0-trixie
   port: 5432
   env:
     PGDATA: /var/lib/postgresql/data/pgdata
@@ -38,7 +38,7 @@ metadata:
   namespace: {{ .Values.env.ashOperatorGlobalAgentNamespace }}
 spec:
   displayName: Garnet (Redis protocol)
-  image: ghcr.io/microsoft/garnet:1.0.6
+  image: ghcr.io/microsoft/garnet:2.2.15
   port: 6379
   ready: { tcp: 6379, timeoutSeconds: 30 }
   resources:
