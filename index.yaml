@@ -3,6 +3,33 @@ entries:
   ash-crds:
   - annotations:
       artifacthub.io/category: integration-delivery
+      ash.inklogic.tech/source-commit: 985354551b221860a384b784f709f2b7237fdd68
+      ash.inklogic.tech/source-commit-short: "9853545"
+    apiVersion: v2
+    appVersion: 2026.12.31-9853545
+    created: "2026-12-31T22:03:56.03076716Z"
+    description: 'Custom Resource Definitions (CRDs) for the Ash operator. Contains
+      all CRDs for the ash.inklogic.tech API group. This chart must be installed before
+      ash-operator on every cluster. '
+    digest: fc62d12a86df3a892f55424f6c7535bb1cced6b838dfd4fa509125bb8f127411
+    home: https://github.com/ink-logic/ash
+    keywords:
+    - ash
+    - operator
+    - crds
+    - inklogic
+    maintainers:
+    - name: ink-logic
+      url: https://github.com/ink-logic
+    name: ash-crds
+    sources:
+    - https://github.com/ink-logic/ash
+    type: application
+    urls:
+    - https://github.com/ink-helm/maps/releases/download/ash-crds-2026.12.704/ash-crds-2026.12.704.tgz
+    version: 2026.12.704
+  - annotations:
+      artifacthub.io/category: integration-delivery
       ash.inklogic.tech/source-commit: a753a6a638d1ae54c44bed95bd2abf2b3581d26a
       ash.inklogic.tech/source-commit-short: a753a6a
     apiVersion: v2
@@ -218,6 +245,34 @@ entries:
     - https://github.com/ink-helm/maps/releases/download/ash-crds-2026.12.632/ash-crds-2026.12.632.tgz
     version: 2026.12.632
   ash-operator:
+  - annotations:
+      artifacthub.io/category: integration-delivery
+      ash.inklogic.tech/source-commit: 985354551b221860a384b784f709f2b7237fdd68
+      ash.inklogic.tech/source-commit-short: "9853545"
+    apiVersion: v2
+    appVersion: 2026.12.31-9853545
+    created: "2026-12-31T22:03:56.207360432Z"
+    description: 'Runtime operator workload for the Ash platform. Deploys the Deployment,
+      Service (dashboard and GitHub webhook on port 8080), ServiceAccount, ClusterRole,
+      ClusterRoleBinding and an optional Ingress (disabled by default) for the ash-operator.
+      Requires the ash-crds chart to be installed first. '
+    digest: 2dc358e5a89ff7de777ab755031e56b5261b066b20f808e485ad4f0b0cb25e64
+    home: https://github.com/ink-logic/ash
+    keywords:
+    - ash
+    - operator
+    - kubernetes
+    - inklogic
+    maintainers:
+    - name: ink-logic
+      url: https://github.com/ink-logic
+    name: ash-operator
+    sources:
+    - https://github.com/ink-logic/ash
+    type: application
+    urls:
+    - https://github.com/ink-helm/maps/releases/download/ash-operator-2026.12.704/ash-operator-2026.12.704.tgz
+    version: 2026.12.704
   - annotations:
       artifacthub.io/category: integration-delivery
       ash.inklogic.tech/source-commit: a753a6a638d1ae54c44bed95bd2abf2b3581d26a
@@ -5520,4 +5575,4 @@ entries:
     urls:
     - https://github.com/ink-helm/maps/releases/download/lab-operators-0.1.0-main.20260419220424.1ad30a3/lab-operators-0.1.0-main.20260419220424.1ad30a3.tgz
     version: 0.1.0-main.20260419220424.1ad30a3
-generated: "2026-12-30T23:09:04.740494869Z"
+generated: "2026-12-31T22:03:56.207790665Z"
