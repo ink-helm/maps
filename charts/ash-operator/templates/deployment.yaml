@@ -85,9 +85,12 @@ spec:
                 secretKeyRef:
                   name: {{ required "Set skills.boxes.apiKeySecret.name" .Values.skills.boxes.apiKeySecret.name | quote }}
                   key: {{ .Values.skills.boxes.apiKeySecret.key | quote }}
-{{- range $key := list "bucket" "refreshSeconds" "maxFileBytes" "maxSkillBytes" "maxSkills" "maxBundleBytes" }}
+            - name: ASH_SKILLS__BUCKET
+              value: {{ .Values.skills.bucket | quote }}
+{{- /* int64: Helm prints large numbers as 8.388608e+06, which Ash cannot read. */}}
+{{- range $key := list "refreshSeconds" "maxFileBytes" "maxSkillBytes" "maxSkills" "maxBundleBytes" }}
             - name: ASH_SKILLS__{{ $key | upper }}
-              value: {{ index $.Values.skills $key | quote }}
+              value: {{ index $.Values.skills $key | int64 | quote }}
 {{- end }}
 {{- end }}
             {{- range $key, $value := .Values.agentServices.limits }}
