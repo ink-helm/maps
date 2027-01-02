@@ -1,0 +1,111 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: channels.doit.lab.inklogic.tech
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  conversion:
+    strategy: None
+  group: doit.lab.inklogic.tech
+  names:
+    kind: Channel
+    listKind: ChannelList
+    plural: channels
+    singular: channel
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          spec:
+            properties:
+              audience:
+                enum:
+                - team
+                - staff
+                - Team
+                - Staff
+                type: string
+              name:
+                maxLength: 80
+                minLength: 1
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                type: string
+              team:
+                maxLength: 253
+                minLength: 1
+                nullable: true
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                type: string
+              topic:
+                maxLength: 250
+                minLength: 0
+                nullable: true
+                type: string
+            required:
+            - name
+            type: object
+          status:
+            properties:
+              channelId:
+                nullable: true
+                type: string
+              conditions:
+                items:
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      type: string
+                    message:
+                      type: string
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  type: object
+                type: array
+              created:
+                type: boolean
+              lastAttemptedAt:
+                format: date-time
+                nullable: true
+                type: string
+              lastReconciledAt:
+                format: date-time
+                nullable: true
+                type: string
+              message:
+                nullable: true
+                type: string
+              phase:
+                enum:
+                - pending
+                - provisioning
+                - ready
+                - failed
+                - deleting
+                - Pending
+                - Provisioning
+                - Ready
+                - Failed
+                - Deleting
+                type: string
+              staffPermissions:
+                items:
+                  type: string
+                type: array
+              staffRoleId:
+                nullable: true
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

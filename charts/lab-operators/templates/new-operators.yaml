@@ -1,17 +1,18 @@
 {{/*
-new-operators.yaml — ServiceAccount, Deployment and Service for lab-odoo, lab-kuma, lab-spire, lab-garnet and lab-edge.
+new-operators.yaml — ServiceAccount, Deployment and Service for lab-odoo, lab-kuma, lab-spire, lab-garnet, lab-edge,
+lab-doit, lab-buildr, lab-hookd, lab-boxes, lab-ash and lab-defaults.
 
 operators.<name>.config is mounted as appsettings.Production.json, so that lists and keys such as
 "*.example.test" work. A variable in operators.<name>.env still overrides it.
 
-All five are disabled by default. Each runs as a single replica with the Recreate strategy: none uses leader
+All of them are disabled by default. Each runs as a single replica with the Recreate strategy: none uses leader
 election, and two copies must not reconcile (or rotate passwords, or report an inventory) at the same time.
 */}}
 {{- if and .Values.operators.edge.enabled (ne .Values.repositorySecurity.mode "restricted") }}
 {{- fail "Lab.Edge requires repositorySecurity.mode=restricted so team repositories cannot write Edge or Domain. See docs/deploy.md." }}
 {{- end }}
 {{- $sections := dict "kuma" "Kuma" "spire" "Spire" "garnet" "Garnet" "edge" "Edge" }}
-{{- range $key := list "odoo" "kuma" "spire" "garnet" "edge" }}
+{{- range $key := list "odoo" "kuma" "spire" "garnet" "edge" "doit" "buildr" "hookd" "boxes" "ash" "defaults" }}
 {{- $operator := index $.Values.operators $key }}
 {{- if and $operator $operator.enabled }}
 {{- $name := printf "lab-%s" $key }}

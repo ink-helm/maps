@@ -1,0 +1,138 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: notifications.spire.lab.inklogic.tech
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  conversion:
+    strategy: None
+  group: spire.lab.inklogic.tech
+  names:
+    kind: Notification
+    listKind: NotificationList
+    plural: notifications
+    singular: notification
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          spec:
+            properties:
+              channelId:
+                maxLength: 128
+                minLength: 1
+                pattern: ^[A-Za-z0-9_-]+$
+                type: string
+              environment:
+                maxLength: 253
+                minLength: 1
+                nullable: true
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                type: string
+              events:
+                items:
+                  type: string
+                maxItems: 20
+                minItems: 1
+                type: array
+              minimumScore:
+                exclusiveMaximum: false
+                exclusiveMinimum: false
+                format: int32
+                maximum: 100.0
+                minimum: 0.0
+                nullable: true
+                type: integer
+              product:
+                maxLength: 253
+                minLength: 1
+                nullable: true
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                type: string
+              spire:
+                maxLength: 253
+                minLength: 1
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                type: string
+              team:
+                maxLength: 253
+                minLength: 1
+                nullable: true
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                type: string
+            required:
+            - channelId
+            - events
+            - spire
+            type: object
+            x-kubernetes-validations:
+            - message: Give a team or a product, not both and not neither.
+              rule: has(self.team) != has(self.product)
+            - message: product.down and product.up need an environment.
+              rule: has(self.environment) || !self.events.exists(e, e == 'product.down'
+                || e == 'product.up')
+          status:
+            properties:
+              address:
+                nullable: true
+                type: string
+              client:
+                nullable: true
+                type: string
+              conditions:
+                items:
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      type: string
+                    message:
+                      type: string
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  type: object
+                type: array
+              lastAttemptedAt:
+                format: date-time
+                nullable: true
+                type: string
+              lastReconciledAt:
+                format: date-time
+                nullable: true
+                type: string
+              message:
+                nullable: true
+                type: string
+              phase:
+                enum:
+                - pending
+                - provisioning
+                - ready
+                - failed
+                - deleting
+                - Pending
+                - Provisioning
+                - Ready
+                - Failed
+                - Deleting
+                type: string
+              ruleId:
+                nullable: true
+                type: string
+              spire:
+                nullable: true
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

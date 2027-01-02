@@ -1,0 +1,131 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: feeds.buildr.lab.inklogic.tech
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  conversion:
+    strategy: None
+  group: buildr.lab.inklogic.tech
+  names:
+    kind: Feed
+    listKind: FeedList
+    plural: feeds
+    singular: feed
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          spec:
+            properties:
+              kind:
+                enum:
+                - npm
+                - nuget
+                - oci
+                - helm
+                - maven
+                - Npm
+                - Nuget
+                - Oci
+                - Helm
+                - Maven
+                type: string
+              repositories:
+                items:
+                  type: string
+                maxItems: 1000
+                minItems: 0
+                type: array
+              repository:
+                maxLength: 253
+                minLength: 1
+                type: string
+              secretRef:
+                maxLength: 253
+                minLength: 1
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                type: string
+              url:
+                maxLength: 2048
+                minLength: 1
+                pattern: ^https?://[^\s]+$
+                type: string
+            required:
+            - kind
+            - repository
+            - secretRef
+            - url
+            type: object
+          status:
+            properties:
+              conditions:
+                items:
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      type: string
+                    message:
+                      type: string
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  type: object
+                type: array
+              feedId:
+                nullable: true
+                type: string
+              keyGivenAt:
+                format: date-time
+                nullable: true
+                type: string
+              lastAttemptedAt:
+                format: date-time
+                nullable: true
+                type: string
+              lastReconciledAt:
+                format: date-time
+                nullable: true
+                type: string
+              madeByLab:
+                type: boolean
+              message:
+                nullable: true
+                type: string
+              phase:
+                enum:
+                - pending
+                - provisioning
+                - ready
+                - failed
+                - deleting
+                - Pending
+                - Provisioning
+                - Ready
+                - Failed
+                - Deleting
+                type: string
+              publishToAdded:
+                items:
+                  type: string
+                type: array
+              remoteVersion:
+                nullable: true
+                type: string
+              secretHash:
+                nullable: true
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

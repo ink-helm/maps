@@ -89,6 +89,14 @@ spec:
                 - location
                 - version
                 type: object
+              userinfo:
+                items:
+                  enum:
+                  - email
+                  - Email
+                  type: string
+                nullable: true
+                type: array
             required:
             - apiAccess
             - category

@@ -3,7 +3,8 @@
 # Use this file as the base. Override with:
 #   values-control.yaml  — for control cluster (kubernetes + github + discord)
 #   values-compute.yaml  — for compute cluster (kubernetes + postgres)
-# lab-odoo, lab-kuma, lab-spire, lab-garnet and the Lab UI are off until you enable them.
+# lab-odoo, lab-kuma, lab-spire, lab-garnet, lab-doit, lab-buildr, lab-hookd, lab-boxes, lab-ash, lab-defaults and the
+# Lab UI are off until you enable them.
 #
 # Fleet bundles reference these overlay files via helm.valuesFiles.
 #
@@ -301,7 +302,7 @@ operators:
       AllowHttp: false
     # A Spire Secret needs the keys url, tokenUrl, clientId and clientSecret (audience is optional). url is the only
     # API address the token is sent to.
-    # Secret names the operator may read. Empty allows any Secret a Spire resource names.
+    # Secret names the operator may read. Empty allows any Secret a Spire resource or a Spire DoItConnection names.
     credentialSecretNames: []
 
   # Control only. Enable repositorySecurity.mode=restricted first. See docs/deploy.md.
@@ -365,6 +366,138 @@ operators:
       CpuRequest: 100m
       MemoryOverheadMiB: 192
 
+  # lab-doit runs on the CONTROL cluster only: it sets up Do It for an organization. See reference/docs/lab-doit.md.
+  doit:
+    enabled: false
+    image: ghcr.io/ink-logic/lab-doit
+    tag: latest
+    resources:
+      requests:
+        cpu: 50m
+        memory: 96Mi
+      limits:
+        cpu: 300m
+        memory: 256Mi
+    env:
+      - name: DOTNET_ENVIRONMENT
+        value: "Production"
+      - name: ASPNETCORE_URLS
+        value: "http://+:8080"
+      - name: Logging__LogLevel__Default
+        value: "Information"
+      - name: Logging__LogLevel__KubeOps
+        value: "Information"
+
+  # lab-buildr runs on the CONTROL cluster only: it sets up Buildr for an organization. See reference/docs/lab-buildr.md.
+  buildr:
+    enabled: false
+    image: ghcr.io/ink-logic/lab-buildr
+    tag: latest
+    resources:
+      requests:
+        cpu: 50m
+        memory: 96Mi
+      limits:
+        cpu: 300m
+        memory: 256Mi
+    env:
+      - name: DOTNET_ENVIRONMENT
+        value: "Production"
+      - name: ASPNETCORE_URLS
+        value: "http://+:8080"
+      - name: Logging__LogLevel__Default
+        value: "Information"
+      - name: Logging__LogLevel__KubeOps
+        value: "Information"
+
+  # lab-hookd runs on the CONTROL cluster only: it sets up Hookd for an organization. See reference/docs/lab-hookd.md.
+  hookd:
+    enabled: false
+    image: ghcr.io/ink-logic/lab-hookd
+    tag: latest
+    resources:
+      requests:
+        cpu: 50m
+        memory: 96Mi
+      limits:
+        cpu: 300m
+        memory: 256Mi
+    env:
+      - name: DOTNET_ENVIRONMENT
+        value: "Production"
+      - name: ASPNETCORE_URLS
+        value: "http://+:8080"
+      - name: Logging__LogLevel__Default
+        value: "Information"
+      - name: Logging__LogLevel__KubeOps
+        value: "Information"
+
+  # lab-boxes runs on the CONTROL cluster only: it sets up Boxes for an organization. See reference/docs/lab-boxes.md.
+  boxes:
+    enabled: false
+    image: ghcr.io/ink-logic/lab-boxes
+    tag: latest
+    resources:
+      requests:
+        cpu: 50m
+        memory: 96Mi
+      limits:
+        cpu: 300m
+        memory: 256Mi
+    env:
+      - name: DOTNET_ENVIRONMENT
+        value: "Production"
+      - name: ASPNETCORE_URLS
+        value: "http://+:8080"
+      - name: Logging__LogLevel__Default
+        value: "Information"
+      - name: Logging__LogLevel__KubeOps
+        value: "Information"
+
+  # lab-ash runs on the CONTROL cluster only: it writes Ash's resources. See reference/docs/lab-ash.md.
+  ash:
+    enabled: false
+    image: ghcr.io/ink-logic/lab-ash
+    tag: latest
+    resources:
+      requests:
+        cpu: 50m
+        memory: 96Mi
+      limits:
+        cpu: 300m
+        memory: 256Mi
+    env:
+      - name: DOTNET_ENVIRONMENT
+        value: "Production"
+      - name: ASPNETCORE_URLS
+        value: "http://+:8080"
+      - name: Logging__LogLevel__Default
+        value: "Information"
+      - name: Logging__LogLevel__KubeOps
+        value: "Information"
+
+  # lab-defaults runs on the CONTROL cluster only: it connects the technologies of an organization. It calls none of them. See reference/docs/lab-defaults.md.
+  defaults:
+    enabled: false
+    image: ghcr.io/ink-logic/lab-defaults
+    tag: latest
+    resources:
+      requests:
+        cpu: 50m
+        memory: 96Mi
+      limits:
+        cpu: 300m
+        memory: 256Mi
+    env:
+      - name: DOTNET_ENVIRONMENT
+        value: "Production"
+      - name: ASPNETCORE_URLS
+        value: "http://+:8080"
+      - name: Logging__LogLevel__Default
+        value: "Information"
+      - name: Logging__LogLevel__KubeOps
+        value: "Information"
+
 # -- The Lab web app (src/Lab.Ui). Disabled by default. The defaults grant no write and no Secret access.
 ui:
   enabled: false
@@ -380,6 +513,10 @@ ui:
     limits:
       cpu: 500m
       memory: 512Mi
+
+  # The address at which people reach the Lab UI, such as https://lab.example.com. Needed to create the GitHub App of
+  # an agent: GitHub sends the person back to it. It is never taken from a request.
+  publicUrl: ""
 
   # Sign-in. With neither mode the UI only writes YAML: no cluster access, no service account token, no RBAC.
   auth:

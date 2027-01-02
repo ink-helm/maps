@@ -97,7 +97,7 @@ subjects:
     namespace: {{ .Values.namespace }}
 {{- end }}
 
-{{- range $key := list "odoo" "kuma" "spire" "garnet" "edge" }}
+{{- range $key := list "odoo" "kuma" "spire" "garnet" "edge" "doit" "buildr" "hookd" "boxes" "ash" "defaults" }}
 {{- $operator := index $.Values.operators $key }}
 {{- if and $operator $operator.enabled }}
 ---

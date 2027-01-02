@@ -286,6 +286,8 @@ rules:
       - teams
       - members
       - products
+      - projectdefaults
+      - teamprojects
     verbs: ["get", "list", "watch"]
 
   # FireFighter CRD — watch + issue-driven grant/revoke lifecycle
@@ -297,6 +299,16 @@ rules:
   - apiGroups: ["github.lab.inklogic.tech"]
     resources: ["githubs"]
     verbs: ["get", "list", "watch"]
+
+  # The GitHub App of an agent (GithubAppController); ApprovalReader.AppsAsync lists them for the logins of agents
+  - apiGroups: ["github.lab.inklogic.tech"]
+    resources: ["githubapps"]
+    verbs: ["get", "list", "watch"]
+
+  # Its state, slug and installation (GithubAppController through TechKindStatus)
+  - apiGroups: ["github.lab.inklogic.tech"]
+    resources: ["githubapps/status"]
+    verbs: ["update"]
 
   # GithubShadow CRD — provider webhook reconciliation (GithubController); patch backfills owner references (GenericShadowService.BackfillOwnerAsync)
   - apiGroups: ["github.lab.inklogic.tech"]
@@ -422,6 +434,8 @@ rules:
       - environments
       - zones
       - deploymenttargets
+      - projectdefaults
+      - teamprojects
     verbs: ["get", "list", "watch", "patch", "update"]
 
   # Core product and mesh kinds: watch and finalizer (CoreCrdController, CoreLabFinalizer)
@@ -475,6 +489,8 @@ rules:
       - environments/status
       - zones/status
       - deploymenttargets/status
+      - projectdefaults/status
+      - teamprojects/status
     verbs: ["update"]
 
   # Unified Shadow CRD — list/delete for aggregation (tech operators create/update shadows)
@@ -783,6 +799,16 @@ rules:
     resources: ["spires/status"]
     verbs: ["patch"]
 
+  # News for Do It; update attaches and detaches the cleanup finalizer (DoItConnectionController, NotificationController)
+  - apiGroups: ["spire.lab.inklogic.tech"]
+    resources: ["doitconnections", "notifications"]
+    verbs: ["get", "list", "watch", "update"]
+
+  # Their status (TechKindStatus)
+  - apiGroups: ["spire.lab.inklogic.tech"]
+    resources: ["doitconnections/status", "notifications/status"]
+    verbs: ["update"]
+
   # Reported kinds, listed and watched cluster-wide (Inventory, Projection.Contracts)
   - apiGroups: ["lab.inklogic.tech"]
     resources: ["organizations", "teams", "members", "accounts", "products", "environments", "zones", "clouds", "deploymenttargets", "teamoperations", "firefighters"]
@@ -848,7 +874,8 @@ rules:
     resources: ["operatorregistrations"]
     verbs: ["get", "create", "update"]
 
-  # Client credentials named by a Spire resource (KubernetesSecretReader). Set operators.spire.credentialSecretNames to restrict by name
+  # Client credentials named by a Spire resource, and the key named by a DoItConnection (KubernetesSecretReader).
+  # Set operators.spire.credentialSecretNames to restrict by name
   - apiGroups: [""]
     resources: ["secrets"]
     verbs: ["get"]
@@ -910,6 +937,389 @@ rules:
     verbs: ["get"]
 {{- end }}
 
+{{- if .Values.operators.doit.enabled }}
+---
+# ClusterRole for lab-doit (control cluster)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: lab-doit
+  labels:
+    {{- include "lab-operators.labels" . | nindent 4 }}
+    app.kubernetes.io/name: lab-doit
+rules:
+  # Do It controllers and finalizers
+  - apiGroups: ["doit.lab.inklogic.tech"]
+    resources: ["doits", "apps", "channels"]
+    verbs: ["get", "list", "watch", "update"]
+
+  # Default team channels (Channels)
+  - apiGroups: ["doit.lab.inklogic.tech"]
+    resources: ["channels"]
+    verbs: ["create", "delete"]
+
+  # TechKindStatus
+  - apiGroups: ["doit.lab.inklogic.tech"]
+    resources: ["doits/status", "apps/status", "channels/status"]
+    verbs: ["update"]
+
+  # Read-only Core controllers and guarded Shadow finalizers
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["organizations", "accounts", "teams", "members"]
+    verbs: ["get", "list", "watch"]
+
+  # GenericShadowService and Shadow finalizers
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["shadows"]
+    verbs: ["get", "list", "watch", "create", "update", "delete"]
+
+  # GenericShadowService.UpdateStatusAsync
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["shadows/status"]
+    verbs: ["update"]
+
+  # Its own OperatorRegistration in namespace default, and no other (bootstrap service)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["operatorregistrations"]
+    verbs: ["get", "update"]
+    resourceNames: ["doit"]
+
+  # Its registration the first time. Kubernetes cannot tie a create to a name (bootstrap service)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["operatorregistrations"]
+    verbs: ["create"]
+
+  # Setup credential (Connections) and labeled keys (OwnedSecrets)
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "create", "update", "delete"]
+{{- end }}
+
+{{- if .Values.operators.buildr.enabled }}
+---
+# ClusterRole for lab-buildr (control cluster)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: lab-buildr
+  labels:
+    {{- include "lab-operators.labels" . | nindent 4 }}
+    app.kubernetes.io/name: lab-buildr
+rules:
+  # Own kinds and the finalizers on them (DoItConnectionController, NotificationController, FeedController)
+  - apiGroups: ["buildr.lab.inklogic.tech"]
+    resources: ["doitconnections", "notifications", "feeds"]
+    verbs: ["get", "list", "watch", "update"]
+
+  # The provider of the organization (BuildrController, TechProviderResolver)
+  - apiGroups: ["buildr.lab.inklogic.tech"]
+    resources: ["buildrs"]
+    verbs: ["get", "list", "watch"]
+
+  # Their status (TechKindStatus)
+  - apiGroups: ["buildr.lab.inklogic.tech"]
+    resources: ["buildrs/status", "doitconnections/status", "notifications/status", "feeds/status"]
+    verbs: ["update"]
+
+  # Read-only Core controllers and the guard of the Shadow finalizers
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["products"]
+    verbs: ["get", "list", "watch"]
+
+  # Its Shadows and their finalizers (TechShadows)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["shadows"]
+    verbs: ["get", "list", "watch", "create", "update", "delete"]
+
+  # The outcome in its Shadows (TechShadows)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["shadows/status"]
+    verbs: ["update"]
+
+  # Its own OperatorRegistration in namespace default, and no other (bootstrap service)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["operatorregistrations"]
+    verbs: ["get", "update"]
+    resourceNames: ["buildr"]
+
+  # Its registration the first time. Kubernetes cannot tie a create to a name (bootstrap service)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["operatorregistrations"]
+    verbs: ["create"]
+
+  # The key of the provider and the Secrets its kinds name (Connections)
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get"]
+{{- end }}
+
+{{- if .Values.operators.hookd.enabled }}
+---
+# ClusterRole for lab-hookd (control cluster)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: lab-hookd
+  labels:
+    {{- include "lab-operators.labels" . | nindent 4 }}
+    app.kubernetes.io/name: lab-hookd
+rules:
+  # Own kinds and the finalizers on them (ApiKeyController, TopicPolicyController, SubscriptionController)
+  - apiGroups: ["hookd.lab.inklogic.tech"]
+    resources: ["apikeys", "topicpolicies", "subscriptions"]
+    verbs: ["get", "list", "watch", "update"]
+
+  # The provider of the organization (HookdController, TechProviderResolver)
+  - apiGroups: ["hookd.lab.inklogic.tech"]
+    resources: ["hookds"]
+    verbs: ["get", "list", "watch"]
+
+  # Their status (TechKindStatus)
+  - apiGroups: ["hookd.lab.inklogic.tech"]
+    resources: ["hookds/status", "apikeys/status", "topicpolicies/status", "subscriptions/status"]
+    verbs: ["update"]
+
+  # Read-only Core controllers and the guard of the Shadow finalizers
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["teams", "products"]
+    verbs: ["get", "list", "watch"]
+
+  # Its Shadows and their finalizers (TechShadows)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["shadows"]
+    verbs: ["get", "list", "watch", "create", "update", "delete"]
+
+  # The outcome in its Shadows (TechShadows)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["shadows/status"]
+    verbs: ["update"]
+
+  # Its own OperatorRegistration in namespace default, and no other (bootstrap service)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["operatorregistrations"]
+    verbs: ["get", "update"]
+    resourceNames: ["hookd"]
+
+  # Its registration the first time. Kubernetes cannot tie a create to a name (bootstrap service)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["operatorregistrations"]
+    verbs: ["create"]
+
+  # The key of the provider, and the labelled Secrets it makes itself (Connections, OwnedSecrets)
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "create", "update", "delete"]
+{{- end }}
+
+{{- if .Values.operators.boxes.enabled }}
+---
+# ClusterRole for lab-boxes (control cluster)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: lab-boxes
+  labels:
+    {{- include "lab-operators.labels" . | nindent 4 }}
+    app.kubernetes.io/name: lab-boxes
+rules:
+  # Own kinds and the finalizers on them (BucketController, ApiKeyController)
+  - apiGroups: ["boxes.lab.inklogic.tech"]
+    resources: ["buckets", "apikeys"]
+    verbs: ["get", "list", "watch", "update"]
+
+  # The provider of the organization (BoxesController, TechProviderResolver)
+  - apiGroups: ["boxes.lab.inklogic.tech"]
+    resources: ["boxes"]
+    verbs: ["get", "list", "watch"]
+
+  # Their status (TechKindStatus)
+  - apiGroups: ["boxes.lab.inklogic.tech"]
+    resources: ["boxes/status", "buckets/status", "apikeys/status"]
+    verbs: ["update"]
+
+  # Its own OperatorRegistration in namespace default, and no other (bootstrap service)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["operatorregistrations"]
+    verbs: ["get", "update"]
+    resourceNames: ["boxes"]
+
+  # Its registration the first time. Kubernetes cannot tie a create to a name (bootstrap service)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["operatorregistrations"]
+    verbs: ["create"]
+
+  # The key of the provider, and the labelled Secrets it makes itself (Connections, OwnedSecrets)
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "create", "update", "delete"]
+{{- end }}
+
+{{- if .Values.operators.ash.enabled }}
+---
+# ClusterRole for lab-ash (control cluster)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: lab-ash
+  labels:
+    {{- include "lab-operators.labels" . | nindent 4 }}
+    app.kubernetes.io/name: lab-ash
+rules:
+  # Own kinds; update attaches and detaches the cleanup finalizer (DoItConnectionController, ChatRouteController, AgentIdentityController, PersonLinkController)
+  - apiGroups: ["ash.lab.inklogic.tech"]
+    resources: ["doitconnections", "chatroutes", "agentidentities", "personlinks"]
+    verbs: ["get", "list", "watch", "update"]
+
+  # The provider of the organization (AshController, TechProviderResolver)
+  - apiGroups: ["ash.lab.inklogic.tech"]
+    resources: ["ashes"]
+    verbs: ["get", "list", "watch"]
+
+  # Their status (TechKindStatus)
+  - apiGroups: ["ash.lab.inklogic.tech"]
+    resources: ["doitconnections/status", "chatroutes/status", "agentidentities/status", "personlinks/status", "ashes/status"]
+    verbs: ["update"]
+
+  # Ash's own resources in the namespace of Ash (AshResources)
+  - apiGroups: ["ash.inklogic.tech"]
+    resources: ["connections", "chatroutes", "agentidentities", "personlinks"]
+    verbs: ["get", "list", "create", "update", "delete"]
+
+  # Who a person is and whether they are still in a team, read only: a PersonLink goes at once when the Account or its last Member goes (AshPeople, AccountController, MemberController)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["accounts", "members"]
+    verbs: ["get", "list", "watch"]
+
+  # Whether the organization is the primary one, which may name any namespace of Ash (AshPlaces)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["organizations"]
+    verbs: ["get"]
+
+  # Whether the namespace of Ash exists (AshResources)
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get"]
+
+  # Keys in the organization, and their labelled copies in the namespace of Ash (OwnedSecrets)
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "create", "update", "delete"]
+
+  # Its own OperatorRegistration in namespace default, and no other (bootstrap service)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["operatorregistrations"]
+    verbs: ["get", "update"]
+    resourceNames: ["ash"]
+
+  # Its registration the first time. Kubernetes cannot tie a create to a name (bootstrap service)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["operatorregistrations"]
+    verbs: ["create"]
+{{- end }}
+
+{{- if .Values.operators.defaults.enabled }}
+---
+# ClusterRole for lab-defaults (control cluster)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: lab-defaults
+  labels:
+    {{- include "lab-operators.labels" . | nindent 4 }}
+    app.kubernetes.io/name: lab-defaults
+rules:
+  # Defaults watch and cleanup finalizer (DefaultsController)
+  - apiGroups: ["defaults.lab.inklogic.tech"]
+    resources: ["defaults"]
+    verbs: ["get", "list", "watch", "update"]
+
+  # Its status, with what was written and what was left alone (TechKindStatus)
+  - apiGroups: ["defaults.lab.inklogic.tech"]
+    resources: ["defaults/status"]
+    verbs: ["update"]
+
+  # Which technologies the organization has; only listed, never called (TechnologyResolver)
+  - apiGroups: ["doit.lab.inklogic.tech"]
+    resources: ["doits"]
+    verbs: ["list"]
+
+  # Which technologies the organization has; only listed, never called (TechnologyResolver)
+  - apiGroups: ["buildr.lab.inklogic.tech"]
+    resources: ["buildrs"]
+    verbs: ["list"]
+
+  # Which technologies the organization has; only listed, never called (TechnologyResolver)
+  - apiGroups: ["spire.lab.inklogic.tech"]
+    resources: ["spires"]
+    verbs: ["list"]
+
+  # Which technologies the organization has; only listed, never called (TechnologyResolver)
+  - apiGroups: ["ash.lab.inklogic.tech"]
+    resources: ["ashes"]
+    verbs: ["list"]
+
+  # Which technologies the organization has; only listed, never called (TechnologyResolver)
+  - apiGroups: ["boxes.lab.inklogic.tech"]
+    resources: ["boxes"]
+    verbs: ["list"]
+
+  # Which technologies the organization has; only listed, never called (TechnologyResolver)
+  - apiGroups: ["github.lab.inklogic.tech"]
+    resources: ["githubs"]
+    verbs: ["list"]
+
+  # Organization inputs (TechnologyResolver)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["teams", "accounts", "products", "shadows"]
+    verbs: ["list"]
+
+  # Organization inputs (TechnologyResolver)
+  - apiGroups: ["doit.lab.inklogic.tech"]
+    resources: ["channels"]
+    verbs: ["list"]
+
+  # Reconcile technology resources (DefaultsApplier)
+  - apiGroups: ["doit.lab.inklogic.tech"]
+    resources: ["apps"]
+    verbs: ["list", "create", "update", "delete"]
+
+  # Reconcile technology resources (DefaultsApplier)
+  - apiGroups: ["buildr.lab.inklogic.tech"]
+    resources: ["doitconnections", "notifications", "feeds"]
+    verbs: ["list", "create", "update", "delete"]
+
+  # Reconcile technology resources (DefaultsApplier)
+  - apiGroups: ["spire.lab.inklogic.tech"]
+    resources: ["doitconnections", "notifications"]
+    verbs: ["list", "create", "update", "delete"]
+
+  # Reconcile technology resources (DefaultsApplier)
+  - apiGroups: ["ash.lab.inklogic.tech"]
+    resources: ["doitconnections", "chatroutes", "agentidentities", "personlinks"]
+    verbs: ["list", "create", "update", "delete"]
+
+  # Reconcile technology resources (DefaultsApplier)
+  - apiGroups: ["boxes.lab.inklogic.tech"]
+    resources: ["buckets", "apikeys"]
+    verbs: ["list", "create", "update", "delete"]
+
+  # Reconcile technology resources (DefaultsApplier)
+  - apiGroups: ["github.lab.inklogic.tech"]
+    resources: ["githubapps"]
+    verbs: ["list", "create", "update", "delete"]
+
+  # Its own OperatorRegistration in namespace default, and no other (bootstrap service)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["operatorregistrations"]
+    verbs: ["get", "update"]
+    resourceNames: ["defaults"]
+
+  # Its registration the first time. Kubernetes cannot tie a create to a name (bootstrap service)
+  - apiGroups: ["lab.inklogic.tech"]
+    resources: ["operatorregistrations"]
+    verbs: ["create"]
+{{- end }}
+
 {{- if and .Values.ui.enabled (include "lab-operators.uiSignIn" .) }}
 ---
 # Lab UI with a sign-in mode: read Lab resources. No Secret access.
@@ -923,7 +1333,7 @@ metadata:
 rules:
   # Show resources (ResourceApi list and get)
   - apiGroups: ["lab.inklogic.tech"]
-    resources: ["accounts", "clouds", "deploymenttargets", "environments", "firefighters", "members", "operatorregistrations", "organizationprimers", "organizations", "products", "shadows", "teamoperations", "teams", "zones"]
+    resources: ["accounts", "clouds", "deploymenttargets", "environments", "firefighters", "members", "operatorregistrations", "organizationprimers", "organizations", "products", "projectdefaults", "shadows", "teamoperations", "teamprojects", "teams", "zones"]
     verbs: ["get", "list"]
 
   # Show resources (ResourceApi list and get)
@@ -932,8 +1342,33 @@ rules:
     verbs: ["get", "list"]
 
   # Show resources (ResourceApi list and get)
+  - apiGroups: ["ash.lab.inklogic.tech"]
+    resources: ["agentidentities", "ashes", "chatroutes", "doitconnections", "personlinks"]
+    verbs: ["get", "list"]
+
+  # Show resources (ResourceApi list and get)
+  - apiGroups: ["boxes.lab.inklogic.tech"]
+    resources: ["apikeys", "boxes", "buckets"]
+    verbs: ["get", "list"]
+
+  # Show resources (ResourceApi list and get)
+  - apiGroups: ["buildr.lab.inklogic.tech"]
+    resources: ["buildrs", "doitconnections", "feeds", "notifications"]
+    verbs: ["get", "list"]
+
+  # Show resources (ResourceApi list and get)
+  - apiGroups: ["defaults.lab.inklogic.tech"]
+    resources: ["defaults"]
+    verbs: ["get", "list"]
+
+  # Show resources (ResourceApi list and get)
   - apiGroups: ["discord.lab.inklogic.tech"]
     resources: ["accountdiscordshadows", "discords", "discordshadows", "firefighterdiscordshadows", "memberdiscordshadows", "organizationdiscordshadows", "teamdiscordshadows"]
+    verbs: ["get", "list"]
+
+  # Show resources (ResourceApi list and get)
+  - apiGroups: ["doit.lab.inklogic.tech"]
+    resources: ["apps", "channels", "doits"]
     verbs: ["get", "list"]
 
   # Show resources (ResourceApi list and get)
@@ -943,7 +1378,12 @@ rules:
 
   # Show resources (ResourceApi list and get)
   - apiGroups: ["github.lab.inklogic.tech"]
-    resources: ["githubs"]
+    resources: ["githubapps", "githubs"]
+    verbs: ["get", "list"]
+
+  # Show resources (ResourceApi list and get)
+  - apiGroups: ["hookd.lab.inklogic.tech"]
+    resources: ["apikeys", "hookds", "subscriptions", "topicpolicies"]
     verbs: ["get", "list"]
 
   # Show resources (ResourceApi list and get)
@@ -978,7 +1418,7 @@ rules:
 
   # Show resources (ResourceApi list and get)
   - apiGroups: ["spire.lab.inklogic.tech"]
-    resources: ["spires"]
+    resources: ["doitconnections", "notifications", "spires"]
     verbs: ["get", "list"]
 {{- end }}
 
@@ -995,7 +1435,7 @@ metadata:
 rules:
   # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
   - apiGroups: ["lab.inklogic.tech"]
-    resources: ["accounts", "clouds", "deploymenttargets", "environments", "firefighters", "members", "organizationprimers", "organizations", "products", "teamoperations", "teams", "zones"]
+    resources: ["accounts", "clouds", "deploymenttargets", "environments", "firefighters", "members", "organizationprimers", "organizations", "products", "projectdefaults", "teamoperations", "teamprojects", "teams", "zones"]
     verbs: ["create", "update", "delete"]
 
   # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
@@ -1004,8 +1444,33 @@ rules:
     verbs: ["create", "update", "delete"]
 
   # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
+  - apiGroups: ["ash.lab.inklogic.tech"]
+    resources: ["agentidentities", "ashes", "chatroutes", "doitconnections", "personlinks"]
+    verbs: ["create", "update", "delete"]
+
+  # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
+  - apiGroups: ["boxes.lab.inklogic.tech"]
+    resources: ["apikeys", "boxes", "buckets"]
+    verbs: ["create", "update", "delete"]
+
+  # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
+  - apiGroups: ["buildr.lab.inklogic.tech"]
+    resources: ["buildrs", "doitconnections", "feeds", "notifications"]
+    verbs: ["create", "update", "delete"]
+
+  # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
+  - apiGroups: ["defaults.lab.inklogic.tech"]
+    resources: ["defaults"]
+    verbs: ["create", "update", "delete"]
+
+  # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
   - apiGroups: ["discord.lab.inklogic.tech"]
     resources: ["discords"]
+    verbs: ["create", "update", "delete"]
+
+  # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
+  - apiGroups: ["doit.lab.inklogic.tech"]
+    resources: ["apps", "channels", "doits"]
     verbs: ["create", "update", "delete"]
 
   # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
@@ -1015,7 +1480,12 @@ rules:
 
   # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
   - apiGroups: ["github.lab.inklogic.tech"]
-    resources: ["githubs"]
+    resources: ["githubapps", "githubs"]
+    verbs: ["create", "update", "delete"]
+
+  # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
+  - apiGroups: ["hookd.lab.inklogic.tech"]
+    resources: ["apikeys", "hookds", "subscriptions", "topicpolicies"]
     verbs: ["create", "update", "delete"]
 
   # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
@@ -1050,7 +1520,7 @@ rules:
 
   # Plan (server-side dry run), apply and delete (ResourceApi). Operator-written kinds are left out
   - apiGroups: ["spire.lab.inklogic.tech"]
-    resources: ["spires"]
+    resources: ["doitconnections", "notifications", "spires"]
     verbs: ["create", "update", "delete"]
 {{- end }}
 

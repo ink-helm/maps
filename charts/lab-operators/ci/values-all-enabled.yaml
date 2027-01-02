@@ -27,6 +27,18 @@ operators:
     enabled: true
   garnet:
     enabled: true
+  doit:
+    enabled: true
+  buildr:
+    enabled: true
+  hookd:
+    enabled: true
+  boxes:
+    enabled: true
+  ash:
+    enabled: true
+  defaults:
+    enabled: true
 ui:
   enabled: true
   auth:

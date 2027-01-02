@@ -1,0 +1,146 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: defaults.defaults.lab.inklogic.tech
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  conversion:
+    strategy: None
+  group: defaults.lab.inklogic.tech
+  names:
+    kind: Defaults
+    listKind: DefaultsList
+    plural: defaults
+    singular: defaults
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          spec:
+            properties:
+              agentIdentities:
+                type: boolean
+              ash:
+                type: boolean
+              buildr:
+                type: boolean
+              githubApps:
+                type: boolean
+              packages:
+                items:
+                  properties:
+                    bucket:
+                      maxLength: 63
+                      minLength: 3
+                      pattern: ^[a-z0-9][a-z0-9.-]*[a-z0-9]$
+                      type: string
+                    kind:
+                      enum:
+                      - nuget
+                      - npm
+                      - oci
+                      - Nuget
+                      - Npm
+                      - Oci
+                      type: string
+                  required:
+                  - bucket
+                  - kind
+                  type: object
+                maxItems: 20
+                minItems: 0
+                type: array
+              spire:
+                type: boolean
+              spireEnvironment:
+                maxLength: 63
+                minLength: 1
+                nullable: true
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                type: string
+            type: object
+          status:
+            properties:
+              conditions:
+                items:
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      type: string
+                    message:
+                      type: string
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  type: object
+                type: array
+              lastAttemptedAt:
+                format: date-time
+                nullable: true
+                type: string
+              lastReconciledAt:
+                format: date-time
+                nullable: true
+                type: string
+              leftAlone:
+                items:
+                  properties:
+                    apiVersion:
+                      type: string
+                    kind:
+                      type: string
+                    name:
+                      type: string
+                    reason:
+                      nullable: true
+                      type: string
+                    uid:
+                      nullable: true
+                      type: string
+                  type: object
+                type: array
+              message:
+                nullable: true
+                type: string
+              phase:
+                enum:
+                - pending
+                - provisioning
+                - ready
+                - failed
+                - deleting
+                - Pending
+                - Provisioning
+                - Ready
+                - Failed
+                - Deleting
+                type: string
+              written:
+                items:
+                  properties:
+                    apiVersion:
+                      type: string
+                    kind:
+                      type: string
+                    name:
+                      type: string
+                    reason:
+                      nullable: true
+                      type: string
+                    uid:
+                      nullable: true
+                      type: string
+                  type: object
+                type: array
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

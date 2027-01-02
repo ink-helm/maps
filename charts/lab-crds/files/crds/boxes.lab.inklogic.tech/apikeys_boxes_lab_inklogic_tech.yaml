@@ -1,0 +1,127 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: apikeys.boxes.lab.inklogic.tech
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  conversion:
+    strategy: None
+  group: boxes.lab.inklogic.tech
+  names:
+    kind: ApiKey
+    listKind: ApiKeyList
+    plural: apikeys
+    singular: apikey
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          spec:
+            properties:
+              grants:
+                items:
+                  properties:
+                    bucket:
+                      maxLength: 63
+                      minLength: 3
+                      pattern: ^[a-z0-9][a-z0-9.-]*[a-z0-9]$
+                      type: string
+                    permissions:
+                      items:
+                        enum:
+                        - list
+                        - read
+                        - write
+                        - delete
+                        - tagging
+                        - List
+                        - Read
+                        - Write
+                        - Delete
+                        - Tagging
+                        type: string
+                      maxItems: 5
+                      minItems: 1
+                      type: array
+                    prefix:
+                      maxLength: 1024
+                      minLength: 1
+                      nullable: true
+                      type: string
+                  required:
+                  - bucket
+                  - permissions
+                  type: object
+                maxItems: 50
+                minItems: 1
+                type: array
+            required:
+            - grants
+            type: object
+          status:
+            properties:
+              conditions:
+                items:
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      type: string
+                    message:
+                      type: string
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  type: object
+                type: array
+              expiresAt:
+                format: date-time
+                nullable: true
+                type: string
+              keyId:
+                nullable: true
+                type: string
+              lastAttemptedAt:
+                format: date-time
+                nullable: true
+                type: string
+              lastReconciledAt:
+                format: date-time
+                nullable: true
+                type: string
+              message:
+                nullable: true
+                type: string
+              phase:
+                enum:
+                - pending
+                - provisioning
+                - ready
+                - failed
+                - deleting
+                - Pending
+                - Provisioning
+                - Ready
+                - Failed
+                - Deleting
+                type: string
+              previousKeyEndsAt:
+                format: date-time
+                nullable: true
+                type: string
+              previousKeyId:
+                nullable: true
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

@@ -10,13 +10,32 @@ lab.inklogic.tech:
   organizationprimers: []
   organizations: [org]
   products: [team]
+  projectdefaults: [org]
   shadows: []
   teamoperations: [team]
+  teamprojects: [team]
   teams: [org]
   zones: [org]
 api.inklogic.tech:
   apis: [product]
   clients: [product]
+ash.lab.inklogic.tech:
+  agentidentities: [org]
+  ashes: [org]
+  chatroutes: [org]
+  doitconnections: [org]
+  personlinks: [org]
+boxes.lab.inklogic.tech:
+  apikeys: [org]
+  boxes: [org]
+  buckets: [org]
+buildr.lab.inklogic.tech:
+  buildrs: [org]
+  doitconnections: [org]
+  feeds: [org]
+  notifications: [org]
+defaults.lab.inklogic.tech:
+  defaults: [org]
 discord.lab.inklogic.tech:
   discords: [org]
   accountdiscordshadows: []
@@ -25,12 +44,22 @@ discord.lab.inklogic.tech:
   memberdiscordshadows: []
   organizationdiscordshadows: []
   teamdiscordshadows: []
+doit.lab.inklogic.tech:
+  apps: [org]
+  channels: [org]
+  doits: [org]
 edge.lab.inklogic.tech:
   domains: [org]
   edges: [org]
 github.lab.inklogic.tech:
+  githubapps: [org]
   githubs: [org]
   githubshadows: []
+hookd.lab.inklogic.tech:
+  apikeys: [org]
+  hookds: [org]
+  subscriptions: [org]
+  topicpolicies: [org]
 kubernetes.lab.inklogic.tech:
   ranchers: [org]
   clusters: [cloud]
@@ -74,4 +103,6 @@ product.lab.inklogic.tech:
 s3.lab.inklogic.tech:
   objectstores: [cloud]
 spire.lab.inklogic.tech:
+  doitconnections: [org]
+  notifications: [org]
   spires: [org]

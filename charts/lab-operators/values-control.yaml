@@ -32,3 +32,22 @@ operators:
 
   spire:
     enabled: false   # wherever a Spire resource exists
+
+  # Added for Apps, off until you turn them on. All six run on the control cluster.
+  doit:
+    enabled: false
+
+  buildr:
+    enabled: false
+
+  hookd:
+    enabled: false
+
+  boxes:
+    enabled: false
+
+  ash:
+    enabled: false
+
+  defaults:
+    enabled: false

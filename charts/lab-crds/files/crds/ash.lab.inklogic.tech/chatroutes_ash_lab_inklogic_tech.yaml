@@ -1,0 +1,133 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: chatroutes.ash.lab.inklogic.tech
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  conversion:
+    strategy: None
+  group: ash.lab.inklogic.tech
+  names:
+    kind: ChatRoute
+    listKind: ChatRouteList
+    plural: chatroutes
+    singular: chatroute
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          spec:
+            properties:
+              budgets:
+                nullable: true
+                properties:
+                  channelId:
+                    maxLength: 128
+                    minLength: 1
+                    pattern: ^[A-Za-z0-9_-]+$
+                    type: string
+                required:
+                - channelId
+                type: object
+              direct:
+                type: boolean
+              project:
+                maxLength: 253
+                minLength: 1
+                nullable: true
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                type: string
+              questions:
+                nullable: true
+                properties:
+                  channelId:
+                    maxLength: 128
+                    minLength: 1
+                    pattern: ^[A-Za-z0-9_-]+$
+                    type: string
+                required:
+                - channelId
+                type: object
+              talk:
+                nullable: true
+                properties:
+                  channelIds:
+                    items:
+                      type: string
+                    maxItems: 20
+                    minItems: 1
+                    type: array
+                required:
+                - channelIds
+                type: object
+              team:
+                maxLength: 253
+                minLength: 1
+                nullable: true
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                type: string
+            type: object
+            x-kubernetes-validations:
+            - message: 'Without a team it is for the platform: that has no project
+                and no talk, and needs budgets or direct. Only the platform has direct.'
+              rule: 'has(self.team) ? !(has(self.direct) && self.direct) : (!has(self.project)
+                && !has(self.talk) && (has(self.budgets) || (has(self.direct) && self.direct)))'
+          status:
+            properties:
+              conditions:
+                items:
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      type: string
+                    message:
+                      type: string
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  type: object
+                type: array
+              lastAttemptedAt:
+                format: date-time
+                nullable: true
+                type: string
+              lastReconciledAt:
+                format: date-time
+                nullable: true
+                type: string
+              message:
+                nullable: true
+                type: string
+              namespace:
+                nullable: true
+                type: string
+              phase:
+                enum:
+                - pending
+                - provisioning
+                - ready
+                - failed
+                - deleting
+                - Pending
+                - Provisioning
+                - Ready
+                - Failed
+                - Deleting
+                type: string
+              secrets:
+                items:
+                  type: string
+                nullable: true
+                type: array
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

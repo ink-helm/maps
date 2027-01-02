@@ -106,6 +106,10 @@ spec:
             - name: Security__AdminPassword
               value: ""
             {{- end }}
+            {{- with $ui.publicUrl }}
+            - name: Security__PublicUrl
+              value: {{ . | quote }}
+            {{- end }}
             {{- range $index, $proxy := $ui.auth.trustedProxies }}
             - name: Security__TrustedProxies__{{ $index }}
               value: {{ $proxy | quote }}
