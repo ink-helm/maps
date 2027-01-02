@@ -69,10 +69,10 @@ spec:
 {{- end }}
             - name: ASH_OPERATOR__DEFAULTIMAGE
               value: {{ .Values.agent.defaultImage | quote }}
-            - name: ASH_AVATARS__DEVELOPER
-              value: {{ .Values.avatars.developer | quote }}
-            - name: ASH_AVATARS__SENIORDEVELOPER
-              value: {{ index .Values.avatars "senior-developer" | quote }}
+            {{- range $pool, $size := .Values.avatars }}
+            - name: ASH_AVATARS__{{ $pool | replace "-" "" | upper }}
+              value: {{ $size | quote }}
+            {{- end }}
             - name: ASH_SKILLS__ENABLED
               value: {{ .Values.skills.enabled | quote }}
 {{- if .Values.skills.enabled }}
@@ -112,6 +112,10 @@ spec:
             - name: ASH_SECURITY__PUBLICURL
               value: {{ . | quote }}
 {{- end }}
+            {{- range $i, $name := .Values.chat.names }}
+            - name: ASH_CHAT__NAMES__{{ $i }}
+              value: {{ $name | quote }}
+            {{- end }}
             # Usage rollups and the price table live in the operator's own namespace.
             - name: POD_NAMESPACE
               valueFrom:

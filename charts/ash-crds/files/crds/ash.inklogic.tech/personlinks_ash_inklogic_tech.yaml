@@ -1,0 +1,97 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: personlinks.ash.inklogic.tech
+spec:
+  conversion:
+    strategy: None
+  group: ash.inklogic.tech
+  names:
+    kind: PersonLink
+    listKind: PersonLinkList
+    plural: personlinks
+    singular: personlink
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          spec:
+            properties:
+              accounts:
+                description: Their accounts in chats, one per Connection.
+                items:
+                  properties:
+                    connection:
+                      description: Name of a Connection with the use chat.
+                      type: string
+                    name:
+                      description: For people to read.
+                      nullable: true
+                      type: string
+                    userId:
+                      description: The id of the user in that chat.
+                      type: string
+                  required:
+                  - connection
+                  - userId
+                  type: object
+                type: array
+              user:
+                description: The person, as they sign in to Ash.
+                properties:
+                  connection:
+                    description: The Connection Ash signs in with. password, with id admin, only on an Ash without another sign-in.
+                    type: string
+                  id:
+                    description: The id of the user at that provider, which never changes. It decides.
+                    nullable: true
+                    type: string
+                  login:
+                    description: The login name, for who does not know the id. Ash looks the id up once and keeps it in the status.
+                    nullable: true
+                    type: string
+                  name:
+                    description: For people to read.
+                    nullable: true
+                    type: string
+                required:
+                - connection
+                type: object
+            required:
+            - accounts
+            - user
+            type: object
+          status:
+            properties:
+              checkedAt:
+                format: date-time
+                nullable: true
+                type: string
+              problems:
+                items:
+                  type: string
+                type: array
+              state:
+                type: string
+              user:
+                nullable: true
+                properties:
+                  address:
+                    type: string
+                  for:
+                    type: string
+                  id:
+                    type: string
+                  type:
+                    type: string
+                type: object
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

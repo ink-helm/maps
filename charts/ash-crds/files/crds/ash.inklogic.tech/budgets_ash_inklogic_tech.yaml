@@ -33,6 +33,22 @@ spec:
                     mode:
                       nullable: true
                       type: string
+                    steps:
+                      description: Soft limits below amount, rising, at most 5. The first one counts until somebody asks for more; amount stays the hard limit.
+                      items:
+                        properties:
+                          amount:
+                            format: double
+                            type: number
+                          more:
+                            description: 'How one gets past this step: auto (given at once to who asks) or manual (the platform channel or an administrator approves).'
+                            pattern: ^(auto|manual)$
+                            type: string
+                        required:
+                        - amount
+                        - more
+                        type: object
+                      type: array
                     unit:
                       type: string
                     warnAt:

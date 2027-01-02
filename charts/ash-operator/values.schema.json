@@ -16,6 +16,22 @@
         "publicUrl": { "type": "string", "pattern": "^$|^https://[^?#@ ]+$" }
       }
     },
+    "avatars": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "developer": { "type": "integer", "minimum": 0, "maximum": 99 },
+        "senior-developer": { "type": "integer", "minimum": 0, "maximum": 99 },
+        "operator": { "type": "integer", "minimum": 0, "maximum": 99 },
+        "architect": { "type": "integer", "minimum": 0, "maximum": 99 },
+        "deployer": { "type": "integer", "minimum": 0, "maximum": 99 },
+        "security": { "type": "integer", "minimum": 0, "maximum": 99 },
+        "agent": { "type": "integer", "minimum": 0, "maximum": 99 }
+      }
+    },
+    "chat": {
+      "type": "object", "additionalProperties": false,
+      "properties": { "names": { "type": "array", "items": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9-]{1,19}$" } } }
+    },
     "resourceEditing": {
       "type": "object", "additionalProperties": false,
       "properties": { "updateResources": { "enum": ["allowed", "gitopsOnly"] } }

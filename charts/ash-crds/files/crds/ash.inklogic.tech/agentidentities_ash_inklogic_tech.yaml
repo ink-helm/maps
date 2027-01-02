@@ -1,0 +1,72 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: agentidentities.ash.inklogic.tech
+spec:
+  conversion:
+    strategy: None
+  group: ash.inklogic.tech
+  names:
+    kind: AgentIdentity
+    listKind: AgentIdentityList
+    plural: agentidentities
+    singular: agentidentity
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          spec:
+            properties:
+              accounts:
+                description: Accounts the Agent works as, one per Connection. Their Secrets are in the namespace of this AgentIdentity.
+                items:
+                  properties:
+                    connection:
+                      description: Name of the Connection this account signs in to.
+                      type: string
+                    secretRef:
+                      description: "Secret in the Agent's namespace with the same keys as the Secret of the Connection: token, and email for Jira Cloud. For a GitHub App: appId, slug, privateKey, and optionally botUserId and installationId."
+                      properties:
+                        name:
+                          type: string
+                      required:
+                      - name
+                      type: object
+                  required:
+                  - connection
+                  - secretRef
+                  type: object
+                type: array
+              agent:
+                description: Name of the Agent, in the same namespace. From the global agent namespace also elsewhere, when only one has that name.
+                type: string
+            required:
+            - accounts
+            - agent
+            type: object
+          status:
+            properties:
+              checkedAt:
+                format: date-time
+                nullable: true
+                type: string
+              gives:
+                items:
+                  type: string
+                type: array
+              problems:
+                items:
+                  type: string
+                type: array
+              state:
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

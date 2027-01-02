@@ -21,7 +21,7 @@ metadata:
     app.kubernetes.io/instance: {{ .Release.Name }}
 rules:
   - apiGroups: ["ash.inklogic.tech"]
-    resources: ["agents", "agentservices", "tools", "toolconfigs", "aiharnesses", "projects", "repos", "connections", "schedules", "budgetpolicies", "budgets"]
+    resources: ["agents", "agentservices", "tools", "toolconfigs", "aiharnesses", "projects", "repos", "connections", "schedules", "budgetpolicies", "budgets", "chatroutes", "agentidentities", "personlinks"]
     verbs: ["create", "update", "patch", "delete"]
   - apiGroups: [""]
     resources: ["secrets"]

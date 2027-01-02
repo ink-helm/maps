@@ -21,6 +21,50 @@ spec:
             properties:
               mode:
                 type: string
+              overall:
+                description: Limits for all of this Ash together. Every charge counts once, also what belongs to no project or person.
+                items:
+                  properties:
+                    align:
+                      type: string
+                    amount:
+                      format: double
+                      type: number
+                    harness:
+                      nullable: true
+                      type: string
+                    mode:
+                      nullable: true
+                      type: string
+                    steps:
+                      description: Soft limits below amount, rising, at most 5. The first one counts until somebody asks for more; amount stays the hard limit.
+                      items:
+                        properties:
+                          amount:
+                            format: double
+                            type: number
+                          more:
+                            description: 'How one gets past this step: auto (given at once to who asks) or manual (the platform channel or an administrator approves).'
+                            pattern: ^(auto|manual)$
+                            type: string
+                        required:
+                        - amount
+                        - more
+                        type: object
+                      type: array
+                    unit:
+                      type: string
+                    warnAt:
+                      format: int32
+                      type: integer
+                    window:
+                      type: string
+                  required:
+                  - amount
+                  - unit
+                  - window
+                  type: object
+                type: array
               perProject:
                 items:
                   properties:
@@ -35,6 +79,22 @@ spec:
                     mode:
                       nullable: true
                       type: string
+                    steps:
+                      description: Soft limits below amount, rising, at most 5. The first one counts until somebody asks for more; amount stays the hard limit.
+                      items:
+                        properties:
+                          amount:
+                            format: double
+                            type: number
+                          more:
+                            description: 'How one gets past this step: auto (given at once to who asks) or manual (the platform channel or an administrator approves).'
+                            pattern: ^(auto|manual)$
+                            type: string
+                        required:
+                        - amount
+                        - more
+                        type: object
+                      type: array
                     unit:
                       type: string
                     warnAt:
@@ -62,6 +122,22 @@ spec:
                     mode:
                       nullable: true
                       type: string
+                    steps:
+                      description: Soft limits below amount, rising, at most 5. The first one counts until somebody asks for more; amount stays the hard limit.
+                      items:
+                        properties:
+                          amount:
+                            format: double
+                            type: number
+                          more:
+                            description: 'How one gets past this step: auto (given at once to who asks) or manual (the platform channel or an administrator approves).'
+                            pattern: ^(auto|manual)$
+                            type: string
+                        required:
+                        - amount
+                        - more
+                        type: object
+                      type: array
                     unit:
                       type: string
                     warnAt:

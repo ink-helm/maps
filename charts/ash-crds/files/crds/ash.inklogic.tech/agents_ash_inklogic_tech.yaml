@@ -27,7 +27,7 @@ spec:
                       description: Name of the Connection this account signs in to.
                       type: string
                     secretRef:
-                      description: "Secret in the Agent's namespace with the same keys as the Secret of the Connection: token, and email for Jira Cloud."
+                      description: "Secret in the Agent's namespace with the same keys as the Secret of the Connection: token, and email for Jira Cloud. For a GitHub App: appId, slug, privateKey, and optionally botUserId and installationId."
                       properties:
                         name:
                           type: string

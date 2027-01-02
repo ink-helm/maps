@@ -1,0 +1,91 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: chatroutes.ash.inklogic.tech
+spec:
+  conversion:
+    strategy: None
+  group: ash.inklogic.tech
+  names:
+    kind: ChatRoute
+    listKind: ChatRouteList
+    plural: chatroutes
+    singular: chatroute
+  scope: Namespaced
+  versions:
+  - name: v1
+    schema:
+      openAPIV3Schema:
+        properties:
+          spec:
+            properties:
+              budgets:
+                description: 'Project: a budget is on course to go over, or is over. Platform: the quota of a harness is used up, or its login ended.'
+                nullable: true
+                properties:
+                  channelId:
+                    description: The id of the channel in the chat.
+                    type: string
+                required:
+                - channelId
+                type: object
+              connection:
+                description: Name of a Connection with the use chat.
+                type: string
+              direct:
+                description: 'Scope platform only: Ash may write to people privately, and people to Ash. Default false.'
+                type: boolean
+              project:
+                description: Name of the Project resource. Required for scope project.
+                nullable: true
+                type: string
+              questions:
+                description: Where agents ask when a session needs input. Scope project only.
+                nullable: true
+                properties:
+                  channelId:
+                    description: The id of the channel in the chat.
+                    type: string
+                required:
+                - channelId
+                type: object
+              scope:
+                description: 'project: one Project. platform: this Ash itself, only in the global agent namespace.'
+                pattern: ^(project|platform)$
+                type: string
+              talk:
+                description: 'Scope project only: channels where people talk to Ash and to the agents that work on this Project. Everyone who may write there can steer them.'
+                nullable: true
+                properties:
+                  channelIds:
+                    description: The ids of the channels in the chat.
+                    items:
+                      type: string
+                    type: array
+                required:
+                - channelIds
+                type: object
+            required:
+            - connection
+            - scope
+            type: object
+          status:
+            properties:
+              checkedAt:
+                format: date-time
+                nullable: true
+                type: string
+              problems:
+                items:
+                  type: string
+                type: array
+              state:
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

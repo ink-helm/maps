@@ -7,8 +7,8 @@ description: 'Runtime operator workload for the Ash platform. Deploys the Deploy
 
   '
 type: application
-version: 2026.12.705
-appVersion: 2026.12.31-5483d68
+version: 2027.1.1001
+appVersion: 2027.1.1-6ae9c54
 keywords:
 - ash
 - operator
@@ -23,5 +23,5 @@ maintainers:
 dependencies: []
 annotations:
   artifacthub.io/category: integration-delivery
-  ash.inklogic.tech/source-commit: 5483d682f021d6e577ae2a15b12ff7c92ecc92d8
-  ash.inklogic.tech/source-commit-short: 5483d68
+  ash.inklogic.tech/source-commit: 6ae9c54e526ddd7617f3958f6e66f7ed4f306c5d
+  ash.inklogic.tech/source-commit-short: 6ae9c54

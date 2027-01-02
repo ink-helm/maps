@@ -86,11 +86,13 @@ rules:
 - apiGroups:
   - ash.inklogic.tech
   resources:
+  - agentidentities
   - agents
   - agentservices
   - aiharnesses
   - budgetpolicies
   - budgets
+  - chatroutes
   - connections
   - projects
   - repos
@@ -102,6 +104,14 @@ rules:
   - get
   - list
   - watch
+- apiGroups:
+  - ash.inklogic.tech
+  resources:
+  - agentidentities/status
+  verbs:
+  - get
+  - update
+  - patch
 - apiGroups:
   - ash.inklogic.tech
   resources:
@@ -136,6 +146,14 @@ rules:
   - patch
 - apiGroups:
   - ash.inklogic.tech
+  resources:
+  - chatroutes/status
+  verbs:
+  - get
+  - update
+  - patch
+- apiGroups:
+  - ash.inklogic.tech
   nonResourceURLs: []
   resources:
   - connections/status
@@ -144,6 +162,9 @@ rules:
   - schedules/status
   - aiharnesses/status
   - agents/status
+  - agentidentities/status
+  - chatroutes/status
+  - personlinks/status
   - tools/status
   - toolconfigs/status
   verbs:
@@ -154,6 +175,25 @@ rules:
   - ash.inklogic.tech
   resources:
   - connections/status
+  verbs:
+  - get
+  - update
+  - patch
+- apiGroups:
+  - ash.inklogic.tech
+  resources:
+  - personlinks
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - delete
+- apiGroups:
+  - ash.inklogic.tech
+  resources:
+  - personlinks/status
   verbs:
   - get
   - update
